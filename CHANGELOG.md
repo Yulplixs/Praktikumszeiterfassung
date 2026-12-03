@@ -12,6 +12,8 @@
 
 **Geändert**
 - Betreuungszeiten: „Stunden je Lehrkraft“ blättert in Seiten zu 11 Lehrkräften und ist so hoch wie die Eintragsliste.
+- Export: Faktor, Wochen und Stunden je Woche im Standardformat. Ganze Zahlen erscheinen in Excel nicht mehr als „0,“
+  oder „2,“. Die Werte selbst und der Import ändern sich nicht.
 - Alle Fehlermeldungen sind deutsch, auch die aus Model, Repositories und Services.
 
 ## 2026-11-26

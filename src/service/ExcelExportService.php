@@ -116,14 +116,7 @@ final class ExcelExportService
         if ($row > 2) {
             $lastRow = $row - 1;
 
-            $sheet->getStyle('B2:C' . $lastRow)
-                ->getNumberFormat()
-                ->setFormatCode('0.####');
-
-            $sheet->getStyle('F2:F' . $lastRow)
-                ->getNumberFormat()
-                ->setFormatCode('0.####');
-
+            // B, C, F im Standardformat: "0.####" zeigt bei ganzen Zahlen ein Komma ohne Nachkommastellen ("0,").
             $sheet->getStyle('G2:G' . $lastRow)
                 ->getNumberFormat()
                 ->setFormatCode('0.000');
