@@ -120,6 +120,8 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 | 2026-12-03 | Lokaler Test-Eintrag 602 (BFF, GEI, 24 Schüler, 0,48 h) gelöscht. HJ1 ergibt wieder 40,044 h, das Schuljahr 79,785 h bei 189 Einträgen |
 | 2026-12-03 | „Stunden je Lehrkraft“ mit eigener Blätterleiste, 11 Lehrkräfte pro Seite (so hoch wie 25 Tabellenzeilen). Beide Spalten sind gleich hoch. Ein Filterwechsel springt auch hier auf Seite 1. Die Balken bleiben über alle Seiten vergleichbar |
 | 2026-12-03 | Alle Fehlermeldungen sind deutsch, auch die der Fachlogik (Model, Repositories, Services). Die Übersetzung im Import (`translate()`) entfällt |
+| 2026-12-03 | Export: Faktor, Wochen und Stunden je Woche im Standardformat. Mit `0.####` zeigte Excel ganze Zahlen als „0,“ bzw. „2,“. Werte und Import ändern sich nicht |
+| 2026-12-03 | Zielbranch ist `dev` (PRs #7 bis #9). `feature/db-anbindung` ist vollständig in `dev` und gelöscht. Neue Arbeit zweigt von `dev` ab |
 
 ## 6. Offene Punkte
 
@@ -129,7 +131,14 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
   11GS-Block (3,7224 h): Die Summenformel schließt die 11GS-Zeilen nicht ein. Die DB hat 39,741 h (Rundung auf
   3 statt 4 Stellen je Zeile). Außerdem stehen in HJ2 unter `BEGS2` dieselben Lehrkräfte wie in HJ1 unter `BEST2`.
   Beides mit dem Admin klären.
-- **Anmeldung:** Konzept mit Aufwandsschätzung in [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md). Bis zur Umsetzung sind
-  `created_by`, `updated_by`, `audit_log.user_id` und `import_batches.imported_by` fest User 1 (`system-import`).
+- Die beiden Punkte oben sind seit 2026-12-03 zurückgestellt: Die Daten sind womöglich Mockdaten.
+- **Anmeldung:** Konzept mit Aufwandsschätzung in [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md). Wird später umgesetzt.
+  Bis dahin sind `created_by`, `updated_by`, `audit_log.user_id` und `import_batches.imported_by` fest User 1
+  (`system-import`).
+- **Einträge mit 0 h in einer anderen Installation:** Dort wurde BEST2/BAL beim Bearbeiten mit Faktor 0 und Wochen 0
+  gespeichert (0 h). Mit dem aktuellen Code und vollständiger DB ist das nicht nachstellbar: Der Server lehnt Klassen
+  ohne Wochen mit 422 ab. Vermutete Ursache: alter Code (vor 2026-11-26) und fehlendes `class_rules_4_1.sql`. Dort den
+  aktuellen Stand von `dev` einspielen, `class_rules_4_1.sql` und `nachtrag_excel_2026_11.sql` importieren und die
+  0-h-Einträge neu speichern.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).
