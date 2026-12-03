@@ -1,0 +1,12 @@
+# Das Repo-Root ist Webroot. Öffentlich sind nur Seiten, Styles, Skripte, Bilder und die API-Endpunkte.
+# Alles andere (SQL-Dumps, vendor/, .git/, PHP-Klassen, config.php, Doku) antwortet mit 404.
+# Erlaubt statt verboten, damit neue Dateien nicht aus Versehen öffentlich werden. Braucht mod_rewrite.
+
+Options -Indexes
+
+RewriteEngine On
+RewriteRule ^$ - [L]
+RewriteRule ^index\.html$ - [L]
+RewriteRule ^src/(html|css|js|img)/[^/]+$ - [L]
+RewriteRule ^src/api/(?!bootstrap\.php$)[^/]+\.php$ - [L]
+RewriteRule ^ - [R=404,L]

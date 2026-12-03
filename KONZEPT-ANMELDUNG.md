@@ -48,7 +48,7 @@ Die Matrix muss die Schulleitung fachlich bestätigen.
 - **Frontend:** `api()` in `src/js/gemeinsam.js` leitet bei 401 zum Login und sendet den CSRF-Header (auch der Import-`fetch`).
   Benutzername statt „Schulverwaltung“, Logout, Aktionen je Rolle ausblenden (nur Komfort, Schutz liegt im Server).
 - **Benutzerverwaltung:** MVP per phpMyAdmin. Vollvariante: Seite `benutzer.html` + `api/benutzer.php`.
-- **Sicherheit:** HTTPS Pflicht. Webroot sperren: SQL-Dumps, `vendor/` und `.git/` sind heute per HTTP abrufbar.
+- **Sicherheit:** HTTPS Pflicht. Der Webroot ist seit 2026-12-03 per `.htaccess` gesperrt (erledigt).
   Für lokale Entwicklung ein Schalter in `src/config.php`, der einen festen Benutzer simuliert (nie in Produktion).
 
 ## 4. Aufwand (Stunden, eine erfahrene Person; Schülerteam Faktor 1,5 bis 2)
@@ -62,9 +62,8 @@ Die Matrix muss die Schulleitung fachlich bestätigen.
 | Frontend | 4 | 5 |
 | Benutzerverwaltung | 0 | 10 |
 | IServ-Client mit Admin einrichten, HTTPS, Test | 3 | 3 |
-| Webroot absichern | 1 | 1 |
 | Test und Doku | 3 | 5 |
-| **Summe** | **24 h** | **42 h** |
+| **Summe** | **23 h** | **41 h** |
 
 - **MVP:** IServ-SSO, Rollen `admin` und `lehrkraft`. Lehrkräfte lesen und exportieren nur eigene Einträge.
   Zuordnung zur Lehrkraft per SQL. Echte User-IDs in allen `*_by`-Spalten und im `audit_log`.

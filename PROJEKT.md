@@ -69,7 +69,8 @@ Schnellstart ohne Apache (vom Repo-Root aus):
 ```
 C:\xampp\php\php.exe -c C:\xampp\php\php.ini -S 127.0.0.1:8080 -t .
 ```
-Danach `http://127.0.0.1:8080/` öffnen.
+Danach `http://127.0.0.1:8080/` öffnen. Der PHP-Server liest keine `.htaccess`: Dort sind SQL-Dumps, `vendor/` und
+`.git/` abrufbar. Nur lokal nutzen.
 
 Getestet am 2026-11-19 mit XAMPP 8.1.6 (MariaDB 10.4.24): Stammdaten, Einträge lesen, Summen je Lehrkraft
 (Kontrollwert 74,595 h bei 172 Bestandseinträgen), Eintrag anlegen (P1, HJ1, 10 Schüler → 1,956 h) und die
@@ -78,6 +79,12 @@ Fehlerfälle (Halbjahr, Klasse, Lehrkraft, JSON).
 Getestet am 2026-11-26 mit PHP 8.2.36 (lokal in `C:\xampp\php`, MariaDB 10.4.24): Lint aller Dateien, `composer check-platform-reqs`,
 alle API-Aufrufe inkl. Fehlerfälle, Export (gesamt und je Lehrkraft) und Import der eigenen Exportdatei. Keine Warnungen
 oder Deprecations bei `error_reporting = -1`.
+
+Getestet am 2026-12-03 über Apache (XAMPP, `mod_rewrite`): Lint aller Dateien, alle API-Aufrufe inkl. Fehlerfälle,
+Export (gesamt und je Lehrkraft), Import einer defekten Datei (422) und der eigenen Exportdatei (190 Einträge, Summen
+unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 200. SQL-Dumps, `vendor/`, `.git/`,
+`bootstrap.php`, `config.php`, Klassen, Doku und Verzeichnisse antworten mit 404, auch bei Groß-/Kleinschreibung und
+`../` bzw. `%2e%2e`.
 
 ## 5. Entscheidungen
 
@@ -108,6 +115,11 @@ oder Deprecations bei `error_reporting = -1`.
 | 2026-11-26 | SQL nur noch in Repositories. Neu: `ClassRepository`, `TeacherRepository`, `SchoolYearRepository`, `AuditLogRepository` |
 | 2026-11-26 | PHP-Dateien enden ohne `?>` (PSR-12), damit keine Leerzeichen nach dem Tag JSON oder XLSX beschädigen |
 | 2026-11-26 | Mindestversion PHP 8.2 (Anforderung): `composer.json` verlangt `php >=8.2`, `config.platform.php` = 8.2.0 hält `composer.lock` auf 8.2-kompatiblen Paketen. Lokal ist XAMPP auf PHP 8.2.36 umgestellt, das alte PHP 8.1.6 liegt in `C:\xampp\php81` |
+| 2026-12-03 | Webroot bleibt das Repo-Root, gesperrt per `.htaccess` (Allowlist mit `mod_rewrite`): Öffentlich sind nur `index.html`, `src/html`, `src/css`, `src/js`, `src/img` und `src/api/*.php` außer `bootstrap.php`. Alles andere antwortet mit 404, auch neue Dateien. Verzeichnislisten sind aus |
+| 2026-12-03 | Lokale Test-Einträge 396 und 397 (11GS/HJ1, 0 h) gelöscht, mit `audit_log`-Zeile. Der Import der eigenen Exportdatei läuft wieder durch |
+| 2026-12-03 | Lokaler Test-Eintrag 602 (BFF, GEI, 24 Schüler, 0,48 h) gelöscht. HJ1 ergibt wieder 40,044 h, das Schuljahr 79,785 h bei 189 Einträgen |
+| 2026-12-03 | „Stunden je Lehrkraft“ mit eigener Blätterleiste, 11 Lehrkräfte pro Seite (so hoch wie 25 Tabellenzeilen). Beide Spalten sind gleich hoch. Ein Filterwechsel springt auch hier auf Seite 1. Die Balken bleiben über alle Seiten vergleichbar |
+| 2026-12-03 | Alle Fehlermeldungen sind deutsch, auch die der Fachlogik (Model, Repositories, Services). Die Übersetzung im Import (`translate()`) entfällt |
 
 ## 6. Offene Punkte
 
@@ -117,11 +129,7 @@ oder Deprecations bei `error_reporting = -1`.
   11GS-Block (3,7224 h): Die Summenformel schließt die 11GS-Zeilen nicht ein. Die DB hat 39,741 h (Rundung auf
   3 statt 4 Stellen je Zeile). Außerdem stehen in HJ2 unter `BEGS2` dieselben Lehrkräfte wie in HJ1 unter `BEST2`.
   Beides mit dem Admin klären.
-- **Lokale Test-Einträge mit 0 Stunden:** IDs 396 und 397 (11GS/HJ1) in der lokalen DB, nicht im Dump. Solange sie
-  existieren, lehnt der Import die eigene Exportdatei ab (0-Wochen-Sperre). Löschen.
 - **Anmeldung:** Konzept mit Aufwandsschätzung in [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md). Bis zur Umsetzung sind
   `created_by`, `updated_by`, `audit_log.user_id` und `import_batches.imported_by` fest User 1 (`system-import`).
-- **Webroot:** Das Repo-Root ist Webroot. Damit sind die SQL-Dumps (`src/database/`), `vendor/` und `.git/` per HTTP
-  abrufbar. Vor dem Produktivbetrieb sperren (DocumentRoot einschränken oder `.htaccess`).
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).

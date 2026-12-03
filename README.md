@@ -46,3 +46,7 @@ nach Spezifikation 4.2 berechnet. PHP-JSON-API mit MariaDB, Frontend aus statisc
 - **Klassenauswahl leer oder alle Stunden 0:** Schritt 3.2 und 3.3 fehlen. Ohne Praktikumswochen ist keine Klasse
   wählbar.
 - **Export/Import mit Fehler 500:** `composer install` fehlt (Ordner `vendor/`).
+- **Fehler 404 bei einer neuen Datei:** `.htaccess` gibt nur `index.html`, `src/html`, `src/css`, `src/js`, `src/img`
+  und `src/api/*.php` frei. Neue öffentliche Ordner dort eintragen.
+- **Fehler 500 auf allen Seiten:** `mod_rewrite` ist nicht geladen (in XAMPP Standard) oder `AllowOverride` erlaubt
+  keine `.htaccess`.

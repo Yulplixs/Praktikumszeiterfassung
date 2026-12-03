@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03
+
+**Sicherheit**
+- `.htaccess` im Repo-Root: Nur Seiten, Styles, Skripte, Bilder und API-Endpunkte sind per HTTP erreichbar. SQL-Dumps,
+  `vendor/`, `.git/`, PHP-Klassen, `config.php` und Doku antworten mit 404. Verzeichnislisten sind aus.
+
+**Daten**
+- Lokale Test-Einträge 396 und 397 (0 h) gelöscht. Der Import der eigenen Exportdatei läuft wieder durch.
+- Lokaler Test-Eintrag 602 (BFF, GEI, 0,48 h) gelöscht. HJ1 ergibt wieder 40,044 h.
+
+**Geändert**
+- Betreuungszeiten: „Stunden je Lehrkraft“ blättert in Seiten zu 11 Lehrkräften und ist so hoch wie die Eintragsliste.
+- Alle Fehlermeldungen sind deutsch, auch die aus Model, Repositories und Services.
+
 ## 2026-11-26
 
 **Neu**
