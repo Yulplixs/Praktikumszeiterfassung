@@ -17,15 +17,15 @@ final class ClassRule
         private float $weeksHalfYear2
     ) {
         if ($classId < 1 || $schoolYearId < 1) {
-            throw new InvalidArgumentException('Identifiers must be positive.');
+            throw new InvalidArgumentException('Klassen- und Schuljahres-ID müssen positiv sein.');
         }
 
         if ($supervisionFactor < 0 || $weeksHalfYear1 < 0 || $weeksHalfYear2 < 0) {
-            throw new InvalidArgumentException('Class rule values must not be negative.');
+            throw new InvalidArgumentException('Faktor und Wochen dürfen nicht negativ sein.');
         }
 
         if ($classCode === '') {
-            throw new InvalidArgumentException('Class code must not be empty.');
+            throw new InvalidArgumentException('Das Klassenkürzel darf nicht leer sein.');
         }
     }
 
@@ -59,6 +59,6 @@ final class ClassRule
             return $this->weeksHalfYear2;
         }
 
-        throw new InvalidArgumentException('Half year must be 1 or 2.');
+        throw new InvalidArgumentException('Das Halbjahr muss 1 oder 2 sein.');
     }
 }

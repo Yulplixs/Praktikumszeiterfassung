@@ -22,7 +22,7 @@ final class SupervisionEntryRepository
         $this->validateEntry($entry);
 
         if ($teacherId < 1 || $createdBy < 1) {
-            throw new InvalidArgumentException('Teacher and creator IDs must be positive.');
+            throw new InvalidArgumentException('Lehrkraft- und Ersteller-ID müssen positiv sein.');
         }
 
         $sql = <<<'SQL'
@@ -147,7 +147,7 @@ final class SupervisionEntryRepository
         $this->validateEntry($entry);
 
         if ($teacherId < 1 || $updatedBy < 1) {
-            throw new InvalidArgumentException('Teacher and updater IDs must be positive.');
+            throw new InvalidArgumentException('Lehrkraft- und Bearbeiter-ID müssen positiv sein.');
         }
 
         $sql = <<<'SQL'
@@ -226,7 +226,7 @@ final class SupervisionEntryRepository
         int $halfYear
     ): array {
         if ($halfYear !== 1 && $halfYear !== 2) {
-            throw new InvalidArgumentException('Half year must be 1 or 2.');
+            throw new InvalidArgumentException('Das Halbjahr muss 1 oder 2 sein.');
         }
 
         return $this->fetchEntries($schoolYearId, $halfYear);
@@ -235,7 +235,7 @@ final class SupervisionEntryRepository
     private function fetchEntries(int $schoolYearId, ?int $halfYear): array
     {
         if ($schoolYearId < 1) {
-            throw new InvalidArgumentException('School year ID must be positive.');
+            throw new InvalidArgumentException('Die Schuljahres-ID muss positiv sein.');
         }
 
         $sql = <<<'SQL'
@@ -295,22 +295,22 @@ final class SupervisionEntryRepository
 
         foreach ($requiredFields as $field) {
             if (!array_key_exists($field, $entry)) {
-                throw new InvalidArgumentException('Entry is missing ' . $field . '.');
+                throw new InvalidArgumentException('Im Eintrag fehlt das Feld ' . $field . '.');
             }
         }
 
         foreach (['school_year_id', 'class_id'] as $field) {
             if (!is_numeric($entry[$field]) || (int) $entry[$field] < 1) {
-                throw new InvalidArgumentException($field . ' must be a positive integer.');
+                throw new InvalidArgumentException('Das Feld ' . $field . ' muss eine positive ganze Zahl sein.');
             }
         }
 
         if (!in_array((int) $entry['half_year'], [1, 2], true)) {
-            throw new InvalidArgumentException('Half year must be 1 or 2.');
+            throw new InvalidArgumentException('Das Halbjahr muss 1 oder 2 sein.');
         }
 
         if (!is_numeric($entry['student_count']) || (int) $entry['student_count'] < 1) {
-            throw new InvalidArgumentException('Student count must be at least 1.');
+            throw new InvalidArgumentException('Die Schülerzahl muss mindestens 1 sein.');
         }
 
         foreach (
@@ -318,7 +318,7 @@ final class SupervisionEntryRepository
             as $field
         ) {
             if (!is_numeric($entry[$field]) || (float) $entry[$field] < 0) {
-                throw new InvalidArgumentException($field . ' must be a non-negative number.');
+                throw new InvalidArgumentException('Das Feld ' . $field . ' muss eine Zahl ab 0 sein.');
             }
         }
     }

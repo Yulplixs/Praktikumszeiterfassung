@@ -3,10 +3,13 @@
 
 // Hilfsfunktionen ($, api, esc, stunden, normalisiere) kommen aus gemeinsam.js.
 const PRO_SEITE = 25;
+// 11 Lehrkräfte sind etwa so hoch wie 25 Tabellenzeilen; so enden beide Spalten auf gleicher Höhe.
+const LEHRKRAEFTE_PRO_SEITE = 11;
 
 let eintraege = [];
 let zusammenfassung = { teachers: [], totals: {} };
 let seite = 1;
+let seiteLehrkraefte = 1;
 let bearbeiteId = null;
 let klassen = [];
 let klassenwerte = [];
@@ -159,11 +162,8 @@ function zeige() {
   $('kz-klassen').textContent = `in ${new Set(auswahl.map((e) => e.class_id)).size} Klassen`;
   $('kz-lehrkraefte').textContent = new Set(auswahl.map((e) => e.teacher_id)).size;
 
-  // Seite begrenzen, z. B. wenn nach dem Löschen die letzte Seite leer wäre.
-  const seiten = Math.max(1, Math.ceil(auswahl.length / PRO_SEITE));
-  seite = Math.min(seite, seiten);
-  const start = (seite - 1) * PRO_SEITE;
-  const sichtbar = auswahl.slice(start, start + PRO_SEITE);
+  let start, sichtbar;
+  ({ seite, start, sichtbar } = blaettere(auswahl, seite, PRO_SEITE, 'seite-'));
 
   $('tabelle-anzahl').textContent = auswahl.length;
   $('tabelle-summe').textContent = stunden(summe);
@@ -186,13 +186,14 @@ function zeige() {
   $('seite-bereich').textContent = auswahl.length
     ? `${start + 1}–${start + sichtbar.length} von ${auswahl.length} Einträgen`
     : '';
-  $('seite-info').textContent = `Seite ${seite} von ${seiten}`;
-  $('seite-zurueck').disabled = seite <= 1;
-  $('seite-weiter').disabled = seite >= seiten;
 
   const lehrkraefte = zusammenfassung.teachers.filter((t) => !lehrkraft || String(t.teacher_id) === lehrkraft);
+  // Balken über alle Seiten vergleichbar: Maximum aus der ganzen Auswahl.
   const max = Math.max(...lehrkraefte.map((t) => t.hours_school_year), 0) || 1;
-  $('lehrkraefte-liste').innerHTML = lehrkraefte.map((t) => `
+  let lehrkraefteSichtbar;
+  ({ seite: seiteLehrkraefte, sichtbar: lehrkraefteSichtbar } =
+    blaettere(lehrkraefte, seiteLehrkraefte, LEHRKRAEFTE_PRO_SEITE, 'lk-seite-'));
+  $('lehrkraefte-liste').innerHTML = lehrkraefteSichtbar.map((t) => `
     <div class="lehrkraft">
       <div class="lehrkraft-kopf">
         <span class="kuerzel kuerzel-gross">${esc(t.teacher_code)}</span>
@@ -206,8 +207,21 @@ function zeige() {
   $('gesamtsumme').textContent = stunden(zusammenfassung.totals.hours_school_year ?? 0);
 }
 
+// Begrenzt die Seite (z. B. wenn nach dem Löschen die letzte Seite leer wäre), setzt die Blätterleiste
+// mit den IDs <praefix>info, <praefix>zurueck, <praefix>weiter und liefert die sichtbaren Elemente.
+function blaettere(liste, seite, proSeite, praefix) {
+  const seiten = Math.max(1, Math.ceil(liste.length / proSeite));
+  seite = Math.min(seite, seiten);
+  const start = (seite - 1) * proSeite;
+  $(`${praefix}info`).textContent = `Seite ${seite} von ${seiten}`;
+  $(`${praefix}zurueck`).disabled = seite <= 1;
+  $(`${praefix}weiter`).disabled = seite >= seiten;
+  return { seite, start, sichtbar: liste.slice(start, start + proSeite) };
+}
+
 function neuFiltern() {
   seite = 1;
+  seiteLehrkraefte = 1;
   zeige();
 }
 
@@ -277,6 +291,7 @@ function zeigeFehler(fehler) {
 $('formular').half_year.addEventListener('change', fuelleKlassen);
 $('filter-schuljahr').addEventListener('change', () => {
   seite = 1;
+  seiteLehrkraefte = 1;
   fuelleKlassen();
   ladeEintraege().catch(zeigeFehler);
 });
@@ -284,6 +299,8 @@ $('filter-halbjahr').addEventListener('change', neuFiltern);
 $('filter-lehrkraft').addEventListener('change', neuFiltern);
 $('seite-zurueck').addEventListener('click', () => { seite--; zeige(); });
 $('seite-weiter').addEventListener('click', () => { seite++; zeige(); });
+$('lk-seite-zurueck').addEventListener('click', () => { seiteLehrkraefte--; zeige(); });
+$('lk-seite-weiter').addEventListener('click', () => { seiteLehrkraefte++; zeige(); });
 $('formular').addEventListener('submit', speichere);
 $('formular-abbrechen').addEventListener('click', () => {
   setzeModus(null);
@@ -335,6 +352,7 @@ $('import-datei').addEventListener('change', async () => {
     }
     zeigeImport(`Import erfolgreich: ${ergebnis.imported} Einträge übernommen, ${ergebnis.deleted} bisherige ersetzt.`, []);
     seite = 1;
+    seiteLehrkraefte = 1;
     await ladeEintraege();
   } catch (fehler) {
     zeigeImport(`Import fehlgeschlagen: ${fehler.message}`, []);

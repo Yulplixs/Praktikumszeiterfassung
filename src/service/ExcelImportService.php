@@ -64,19 +64,19 @@ final class ExcelImportService
     ): array {
         if ($schoolYearId < 1) {
             throw new InvalidArgumentException(
-                'School year ID must be positive.'
+                'Die Schuljahres-ID muss positiv sein.'
             );
         }
 
         if ($userId < 1) {
             throw new InvalidArgumentException(
-                'User ID must be positive.'
+                'Die Benutzer-ID muss positiv sein.'
             );
         }
 
         if (!is_file($filePath) || !is_readable($filePath)) {
             throw new InvalidArgumentException(
-                'The import file does not exist or cannot be read.'
+                'Die Importdatei fehlt oder ist nicht lesbar.'
             );
         }
 
@@ -348,7 +348,7 @@ final class ExcelImportService
             $errors[] = $this->rowMessage(
                 $row['sheet'],
                 $row['row'],
-                $this->translate($exception->getMessage())
+                $exception->getMessage()
             );
 
             return null;
@@ -383,18 +383,6 @@ final class ExcelImportService
         }
 
         return false;
-    }
-
-    /**
-     * Die Fehlermeldungen des Calculators sind englisch; für die Anzeige im Import übersetzen.
-     */
-    private function translate(string $message): string
-    {
-        if (preg_match('/^No class rule found for class (.+) in school year \d+\.$/', $message, $match) === 1) {
-            return 'Unbekannte Klasse oder keine Klassenwerte im Schuljahr: ' . $match[1];
-        }
-
-        return $message;
     }
 
     private function isEmpty(mixed $value): bool

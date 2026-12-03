@@ -500,7 +500,7 @@ select.eingabe,
   display: grid;
   grid-template-columns: minmax(0, 1fr) 446px;
   gap: 32px;
-  align-items: start;
+  align-items: stretch; /* Einträge und Stunden je Lehrkraft gleich hoch */
 }
 
 .zeitbuchungen {
@@ -631,7 +631,17 @@ select.eingabe,
 }
 
 .lehrkraefte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 28px;
+}
+
+/* Blättern und Gesamtsumme unten in der Karte, auf Höhe der Tabellen-Paginierung */
+.lehrkraefte-paginierung {
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 18px;
 }
 
 .lehrkraefte > .text-gedaempft {

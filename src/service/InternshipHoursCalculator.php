@@ -25,15 +25,15 @@ final class InternshipHoursCalculator
         int $studentCount
     ): array {
         if ($schoolYearId < 1) {
-            throw new InvalidArgumentException('School year ID must be positive.');
+            throw new InvalidArgumentException('Die Schuljahres-ID muss positiv sein.');
         }
 
         if ($studentCount < 1) {
-            throw new InvalidArgumentException('Student count must be at least 1.');
+            throw new InvalidArgumentException('Die Schülerzahl muss mindestens 1 sein.');
         }
 
         if ($halfYear !== 1 && $halfYear !== 2) {
-            throw new InvalidArgumentException('Half year must be 1 or 2.');
+            throw new InvalidArgumentException('Das Halbjahr muss 1 oder 2 sein.');
         }
 
         $rule = $this->classRuleRepository->findByClassCodeAndSchoolYear(
@@ -43,11 +43,7 @@ final class InternshipHoursCalculator
 
         if ($rule === null) {
             throw new DomainException(
-                'No class rule found for class '
-                . $classCode
-                . ' in school year '
-                . $schoolYearId
-                . '.'
+                'Unbekannte Klasse oder keine Klassenwerte im Schuljahr: ' . $classCode
             );
         }
 
@@ -77,7 +73,7 @@ final class InternshipHoursCalculator
     public function withSnapshot(array $entry, float $factor, float $weeks): array
     {
         if ($factor < 0 || $weeks < 0) {
-            throw new InvalidArgumentException('Factor and weeks must not be negative.');
+            throw new InvalidArgumentException('Faktor und Wochen dürfen nicht negativ sein.');
         }
 
         $hoursPerWeek = $factor * (int) $entry['student_count'];
@@ -176,7 +172,7 @@ final class InternshipHoursCalculator
         ) {
             if (!array_key_exists($field, $entry)) {
                 throw new InvalidArgumentException(
-                    'Summary entry is missing ' . $field . '.'
+                    'Im Eintrag für die Zusammenfassung fehlt das Feld ' . $field . '.'
                 );
             }
         }
@@ -186,13 +182,13 @@ final class InternshipHoursCalculator
             || (string) $entry['teacher_code'] === ''
         ) {
             throw new InvalidArgumentException(
-                'Summary entry has an invalid teacher.'
+                'Der Eintrag für die Zusammenfassung hat eine ungültige Lehrkraft.'
             );
         }
 
         if (!in_array((int) $entry['half_year'], [1, 2], true)) {
             throw new InvalidArgumentException(
-                'Summary entry half year must be 1 or 2.'
+                'Das Halbjahr im Eintrag für die Zusammenfassung muss 1 oder 2 sein.'
             );
         }
 
@@ -201,7 +197,7 @@ final class InternshipHoursCalculator
             || (float) $entry['hours_half_year'] < 0
         ) {
             throw new InvalidArgumentException(
-                'Summary entry hours must be a non-negative number.'
+                'Die Stunden im Eintrag für die Zusammenfassung müssen eine Zahl ab 0 sein.'
             );
         }
     }

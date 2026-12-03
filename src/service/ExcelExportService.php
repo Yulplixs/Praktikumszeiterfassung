@@ -35,13 +35,13 @@ final class ExcelExportService
     ): void {
         if ($schoolYearId < 1) {
             throw new InvalidArgumentException(
-                'School year ID must be positive.'
+                'Die Schuljahres-ID muss positiv sein.'
             );
         }
 
         if ($destination === '') {
             throw new InvalidArgumentException(
-                'Export destination must not be empty.'
+                'Das Exportziel darf nicht leer sein.'
             );
         }
 
@@ -240,20 +240,20 @@ final class ExcelExportService
         foreach ($requiredFields as $field) {
             if (!array_key_exists($field, $entry)) {
                 throw new InvalidArgumentException(
-                    'Export entry is missing ' . $field . '.'
+                    'Im Exporteintrag fehlt das Feld ' . $field . '.'
                 );
             }
         }
 
         if ((int) $entry['school_year_id'] !== $schoolYearId) {
             throw new InvalidArgumentException(
-                'All export entries must belong to the selected school year.'
+                'Alle Exporteinträge müssen zum gewählten Schuljahr gehören.'
             );
         }
 
         if (!in_array((int) $entry['half_year'], [1, 2], true)) {
             throw new InvalidArgumentException(
-                'Export entry half year must be 1 or 2.'
+                'Das Halbjahr im Exporteintrag muss 1 oder 2 sein.'
             );
         }
 
@@ -266,7 +266,7 @@ final class ExcelExportService
         ] as $field) {
             if (!is_numeric($entry[$field]) || (float) $entry[$field] < 0) {
                 throw new InvalidArgumentException(
-                    'Export entry ' . $field . ' must be a non-negative number.'
+                    'Das Feld ' . $field . ' im Exporteintrag muss eine Zahl ab 0 sein.'
                 );
             }
         }

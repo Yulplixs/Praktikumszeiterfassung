@@ -97,7 +97,7 @@ erDiagram
   - Fehlermeldungen geben keine Serverpfade oder Stacktraces preis.
   - Formeln in importierten Eingabezellen werden abgelehnt.
   - Authentifizierung und Rechteprüfung fehlen noch, Konzept in [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md).
-  - Der Webroot ist das Repo-Root. SQL-Dumps und `vendor/` sind damit per HTTP abrufbar. Vor dem Produktivbetrieb sperren.
+  - Der Webroot ist das Repo-Root. `.htaccess` gibt nur Seiten, Styles, Skripte, Bilder und API-Endpunkte frei (Allowlist, `mod_rewrite`). SQL-Dumps, `vendor/`, `.git/`, PHP-Klassen und `config.php` antworten mit 404.
 - **Konsistenz:** Mehrschrittige Schreibvorgänge laufen in Transaktionen (Bearbeiten, Löschen, Import, Klassenwerte, Lehrkräfte, jeweils mit `audit_log`).
 - **Konfiguration:** Optional `src/config.php` (nicht im Git) mit DSN, Benutzer und Passwort. Ohne die Datei gelten die XAMPP-Standardwerte.
 - **Abhängigkeiten:** PHP ≥ 8.2 mit `pdo_mysql`, `gd`, `zip` (in `composer.json` festgelegt, `config.platform.php` = 8.2.0). Composer installiert PhpSpreadsheet `^3.10` (`vendor/` ist nicht im Git). Im Frontend keine Bibliotheken.
