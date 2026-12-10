@@ -91,7 +91,8 @@ async function loesche(id) {
 }
 
 function zeigeFehler(fehler) {
-  $('tabelle-zeilen').innerHTML = `<tr><td colspan="7">Daten konnten nicht geladen werden: ${esc(fehler.message)}</td></tr>`;
+  zeigeSeitenFehler(fehler.message);
+  $('tabelle-zeilen').innerHTML = `<tr><td colspan="7">Daten konnten nicht geladen werden.</td></tr>`;
 }
 
 $('filter-schuljahr').addEventListener('change', () => ladeLehrkraefte().catch(zeigeFehler));

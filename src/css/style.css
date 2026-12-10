@@ -520,6 +520,11 @@ select.eingabe,
   white-space: normal;
 }
 
+/* Bearbeiten und Löschen bleiben nebeneinander */
+.zeitbuchungen .tabelle-kompakt .aktion-spalte {
+  white-space: nowrap;
+}
+
 .tabellenkopf {
   display: flex;
   align-items: center;
@@ -874,4 +879,93 @@ select.eingabe,
 .combobox-leer {
   color: var(--text-gedaempft);
   cursor: default;
+}
+
+/* ---------- Logo führt zur Bereichswahl ---------- */
+
+.logo-link {
+  display: flex;
+  align-items: center;
+}
+
+/* ---------- Startseite: Bereichswahl ---------- */
+
+.bereichswahl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.bereichskarte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px;
+  color: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.bereichskarte:hover {
+  border-color: var(--gelb);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.bereichskarte:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.bereichskarte-symbol {
+  background-color: var(--gelb);
+}
+
+.bereichskarte-liste {
+  padding-left: 20px;
+  list-style: disc;
+  color: var(--text-gedaempft);
+  line-height: 1.6;
+}
+
+.bereichskarte .button {
+  margin-top: auto;
+}
+
+@media (max-width: 900px) {
+  .bereichswahl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Meldung unter einem Formular (Erfolg, Fehler, Hinweis) ---------- */
+
+.meldung[hidden] {
+  display: none;
+}
+
+.meldung {
+  padding: 12px 16px;
+  border: 1px solid var(--rahmen);
+  border-radius: var(--radius);
+  background-color: var(--flaeche-grau);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.meldung-erfolg {
+  border-color: #86c79a;
+  background-color: #e8f5ec;
+  color: #1d5c2e;
+}
+
+.meldung-fehler {
+  border-color: #e08b8b;
+  background-color: #fbecec;
+  color: #8a1f1f;
+  font-weight: 700;
+}
+
+.meldung-info {
+  border-color: var(--gelb);
+  background-color: var(--gelb-hell);
 }

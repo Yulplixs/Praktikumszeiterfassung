@@ -21,9 +21,9 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | Pfad | Inhalt |
 |---|---|
 | `index.html` | Weiterleitung auf `src/html/index.html` |
-| `src/html/` | Seiten: `index.html` (Betreuungszeiten), `classes.html`, `Teacher.html` |
+| `src/html/` | Seiten: `index.html` (Bereichswahl), Verwaltung: `zeitbuchungen.html` (Betreuungszeiten), `classes.html`, `Teacher.html`; Lehrkraft: `lehrkraft.html` (Betreuung erfassen) |
 | `src/css/`, `src/img/` | Styles und Logo |
-| `src/js/` | `gemeinsam.js` (Hilfsfunktionen aller Seiten), `zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js` (je Seite, laden per `fetch` aus der API) |
+| `src/js/` | `gemeinsam.js` (Hilfsfunktionen aller Seiten inkl. Combobox), `zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js`, `lehrkraft.js` (je Seite, laden per `fetch` aus der API), `xlsx.js` (Excel-Datei im Browser erzeugen) |
 | `src/api/` | JSON-API in reinem PHP: `bootstrap.php` (Autoloader, PDO, Fehler), `stammdaten.php`, `eintraege.php`, `klassen.php`, `lehrkraefte.php`, `export.php`, `import.php` |
 | `src/model/`, `src/repository/`, `src/service/` | Fachlogik: `ClassRule`, Repositories (PDO, einziger Ort mit SQL), `InternshipHoursCalculator`, Excel-Import/-Export |
 | `src/database/praktikumsbetreuung.sql` | MariaDB-Dump (Schema + Stammdaten + Bestandseinträge) |
@@ -122,6 +122,9 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 | 2026-12-03 | Alle Fehlermeldungen sind deutsch, auch die der Fachlogik (Model, Repositories, Services). Die Übersetzung im Import (`translate()`) entfällt |
 | 2026-12-03 | Export: Faktor, Wochen und Stunden je Woche im Standardformat. Mit `0.####` zeigte Excel ganze Zahlen als „0,“ bzw. „2,“. Werte und Import ändern sich nicht |
 | 2026-12-03 | Zielbranch ist `dev` (PRs #7 bis #9). `feature/db-anbindung` ist vollständig in `dev` und gelöscht. Neue Arbeit zweigt von `dev` ab |
+| 2026-12-10 | Zwei Masken ohne Anmeldung: Startseite `src/html/index.html` mit Bereichswahl. Verwaltung (Import, Einträge anlegen/bearbeiten/löschen, Lehrkräfte, Klassen) unter `zeitbuchungen.html` (vorher `index.html`), Lehrkraft unter `lehrkraft.html`. Das Logo führt zur Bereichswahl. Die Trennung ist nur Oberfläche, der Schutz kommt mit der Anmeldung |
+| 2026-12-10 | Lehrkraft-Maske speichert nicht in der DB: Einträge werden im Browser (`localStorage`) gesammelt, mit Faktor und Wochen aus `GET api/klassen.php` vorberechnet (wie `InternshipHoursCalculator`) und als XLSX im Exportformat heruntergeladen (`src/js/xlsx.js`, ohne Bibliothek). Die Verwaltung importiert die Datei; dabei rechnet der Server verbindlich nach |
+| 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API erlaubt weiter 30 Zeichen (siehe Offene Punkte) |
 
 ## 6. Offene Punkte
 
@@ -142,3 +145,9 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
   0-h-Einträge neu speichern.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).
+
+- **Import einer Lehrkraft-Datei (Backend):** `api/import.php` ersetzt alle Einträge des Schuljahres durch die Datei. Eine
+  Datei aus der Lehrkraft-Maske enthält nur die Einträge einer Lehrkraft, ihr Import würde alle anderen Einträge löschen.
+  Der Import muss für diesen Fall nur die Einträge der Lehrkräfte aus der Datei ersetzen (oder Einträge ergänzen).
+- **Kürzel max. 4 Zeichen (Backend):** In `api/lehrkraefte.php` die Länge für `code` von 30 auf 4 setzen, damit die Grenze
+  nicht nur im Browser gilt.

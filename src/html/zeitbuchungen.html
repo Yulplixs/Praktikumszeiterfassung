@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Betreuungszeiten – BBS Einbeck</title>
-  <link rel="stylesheet" href="../css/globals.css" />
-  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/globals.css?v=9" />
+  <link rel="stylesheet" href="../css/style.css?v=9" />
 </head>
 <body>
   <!-- Icon-Sprite (Lucide-Stil) -->
@@ -27,12 +27,12 @@
   </svg>
 
   <header class="hauptnavigation">
-    <img class="logo" src="../img/bbs-einbeck-logo.svg" alt="BBS Einbeck" />
+    <a class="logo-link" href="index.html" title="Zur Bereichswahl"><img class="logo" src="../img/bbs-einbeck-logo.svg" alt="BBS Einbeck – zur Bereichswahl" /></a>
     <div class="trennlinie"></div>
     <div class="app-name">Praktikumsbetreuung</div>
 
     <nav class="bereiche">
-      <a class="bereich aktiv" href="index.html">Zeitbuchungen</a>
+      <a class="bereich aktiv" href="zeitbuchungen.html">Zeitbuchungen</a>
       <a class="bereich" href="Teacher.html">Lehrkräfte</a>
       <a class="bereich" href="classes.html">Klassen</a>
     </nav>
@@ -225,19 +225,12 @@
             <span class="gesamtsumme-wert" id="gesamtsumme">–</span>
           </div>
         </section>
-
-        <section class="infobox">
-          <h3 class="infobox-titel">
-            <svg class="icon"><use href="#i-info"/></svg>
-            Berechnung nach Kapitel 4.2
-          </h3>
-          <p>Gespeichert werden Faktor und Wochen zum Zeitpunkt der Erfassung. Spätere Änderungen an den Klassenwerten ändern bestehende Einträge nicht.</p>
-        </section>
       </aside>
 
     </div>
   </main>
-  <script src="../js/gemeinsam.js"></script>
-  <script src="../js/zeitbuchungen.js"></script>
+  <!-- ?v= erhöhen, wenn sich eine Datei ändert: verhindert, dass der Browser alte Skripte aus dem Cache nimmt -->
+  <script src="../js/gemeinsam.js?v=9"></script>
+  <script src="../js/zeitbuchungen.js?v=9"></script>
 </body>
 </html>

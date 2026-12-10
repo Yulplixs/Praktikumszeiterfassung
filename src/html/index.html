@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Praktikumsbetreuung – BBS Einbeck</title>
+  <link rel="stylesheet" href="../css/globals.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <!-- Icon-Sprite (Lucide-Stil) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-notebook" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  </svg>
+
+  <header class="hauptnavigation">
+    <a class="logo-link" href="index.html" title="Zur Bereichswahl"><img class="logo" src="../img/bbs-einbeck-logo.svg" alt="BBS Einbeck – zur Bereichswahl" /></a>
+    <div class="trennlinie"></div>
+    <div class="app-name">Praktikumsbetreuung</div>
+  </header>
+
+  <main class="arbeitsbereich">
+
+    <section class="seitenkopf">
+      <div>
+        <h1 class="titel">Bereich wählen</h1>
+        <p class="beschreibung">Erfassung und Verwaltung der Praktikumsbetreuungsstunden.</p>
+      </div>
+    </section>
+
+    <div class="bereichswahl">
+      <a class="karte bereichskarte" href="lehrkraft.html">
+        <span class="kennzahl-symbol bereichskarte-symbol"><svg class="icon"><use href="#i-notebook"/></svg></span>
+        <h2 class="karte-titel">Lehrkraft</h2>
+        <p class="beschreibung">Betreuungen eintragen und als Excel-Datei herunterladen.</p>
+        <ul class="bereichskarte-liste">
+          <li>Formular mit automatischer Stundenberechnung</li>
+          <li>Excel-Export der eigenen Einträge</li>
+        </ul>
+        <span class="button button-primaer">Betreuung erfassen <svg class="icon"><use href="#i-chevron-right"/></svg></span>
+      </a>
+
+      <a class="karte bereichskarte" href="zeitbuchungen.html">
+        <span class="kennzahl-symbol"><svg class="icon"><use href="#i-settings"/></svg></span>
+        <h2 class="karte-titel">Verwaltung</h2>
+        <p class="beschreibung">Excel-Dateien importieren und die Daten pflegen.</p>
+        <ul class="bereichskarte-liste">
+          <li>Excel importieren</li>
+          <li>Einträge anlegen, bearbeiten und löschen</li>
+          <li>Lehrkräfte und Kürzel pflegen</li>
+          <li>Klassenwerte (Faktor, Wochen) pflegen</li>
+        </ul>
+        <span class="button button-sekundaer">Zur Verwaltung <svg class="icon"><use href="#i-chevron-right"/></svg></span>
+      </a>
+    </div>
+
+    <section class="infobox">
+      <h3 class="infobox-titel">
+        <svg class="icon"><use href="#i-info"/></svg>
+        Hinweis
+      </h3>
+      <p>Eine Anmeldung gibt es noch nicht. Die Trennung betrifft nur die Oberfläche; der Zugriffsschutz folgt mit der Anmeldung über IServ.</p>
+    </section>
+
+  </main>
+</body>
+</html>

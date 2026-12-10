@@ -1,7 +1,7 @@
 // Seite "Betreuungszeiten": lädt Stammdaten und Einträge aus der API, filtert, blättert,
 // legt Einträge an, bearbeitet und löscht sie und startet den Excel-Export.
 
-// Hilfsfunktionen ($, api, esc, stunden, normalisiere) kommen aus gemeinsam.js.
+// Hilfsfunktionen ($, api, esc, stunden, normalisiere, optionen, macheCombobox) kommen aus gemeinsam.js.
 const PRO_SEITE = 25;
 // 11 Lehrkräfte sind etwa so hoch wie 25 Tabellenzeilen; so enden beide Spalten auf gleicher Höhe.
 const LEHRKRAEFTE_PRO_SEITE = 11;
@@ -13,107 +13,6 @@ let seiteLehrkraefte = 1;
 let bearbeiteId = null;
 let klassen = [];
 let klassenwerte = [];
-
-function optionen(select, liste, wert, text) {
-  select.insertAdjacentHTML(
-    'beforeend',
-    liste.map((e) => `<option value="${esc(e[wert])}">${esc(text(e))}</option>`).join('')
-  );
-}
-
-
-// Macht aus einem <select> ein Dropdown mit Suche (ARIA-Combobox). Das <select> bleibt versteckt
-// als Wertspeicher, damit Formular, Filter und change-Ereignisse unverändert funktionieren.
-// Bedienung: hineinklicken und tippen, Pfeiltasten, Enter wählt, Esc bricht ab.
-let comboboxNr = 0;
-function macheCombobox(select) {
-  const listenId = `combobox-liste-${++comboboxNr}`;
-  const huelle = document.createElement('span');
-  huelle.className = 'combobox';
-  huelle.innerHTML = `
-    <input class="eingabe" type="text" role="combobox" autocomplete="off" spellcheck="false"
-      aria-autocomplete="list" aria-expanded="false" aria-controls="${listenId}" placeholder="Name oder Kürzel eingeben …" />
-    <ul class="combobox-liste" id="${listenId}" role="listbox" hidden></ul>`;
-  select.before(huelle);
-  select.hidden = true;
-  const feld = huelle.querySelector('input');
-  const liste = huelle.querySelector('ul');
-  let treffer = [];
-  let aktiv = -1;
-
-  const zeigeAuswahl = () => { feld.value = select.selectedOptions[0]?.textContent ?? ''; };
-
-  function markiere() {
-    [...liste.children].forEach((li, i) => li.classList.toggle('aktiv', i === aktiv));
-    if (aktiv >= 0) {
-      feld.setAttribute('aria-activedescendant', `${listenId}-${aktiv}`);
-      liste.children[aktiv].scrollIntoView({ block: 'nearest' });
-    } else {
-      feld.removeAttribute('aria-activedescendant');
-    }
-  }
-
-  function oeffne(begriff) {
-    const suche = normalisiere(begriff);
-    treffer = [...select.options].filter((o) => normalisiere(o.textContent).includes(suche));
-    // Ohne Suchbegriff die aktuelle Auswahl markieren, mit Suchbegriff den ersten Treffer.
-    aktiv = suche ? (treffer.length ? 0 : -1) : treffer.findIndex((o) => o.selected);
-    liste.innerHTML = treffer.length
-      ? treffer.map((o, i) =>
-        `<li role="option" id="${listenId}-${i}" data-i="${i}" aria-selected="${o.selected}">${esc(o.textContent)}</li>`).join('')
-      : '<li class="combobox-leer">Keine Treffer</li>';
-    liste.hidden = false;
-    feld.setAttribute('aria-expanded', 'true');
-    markiere();
-  }
-
-  function schliesse() {
-    liste.hidden = true;
-    feld.setAttribute('aria-expanded', 'false');
-    feld.removeAttribute('aria-activedescendant');
-    zeigeAuswahl();
-  }
-
-  function waehle(index) {
-    const option = treffer[index];
-    if (!option) return;
-    const vorher = select.value;
-    select.value = option.value;
-    schliesse();
-    if (select.value !== vorher) {
-      select.dispatchEvent(new Event('change'));
-    }
-  }
-
-  feld.addEventListener('focus', () => { feld.select(); oeffne(''); });
-  feld.addEventListener('click', () => { if (liste.hidden) oeffne(''); });
-  feld.addEventListener('input', () => oeffne(feld.value.trim()));
-  feld.addEventListener('blur', schliesse);
-  feld.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (liste.hidden) return oeffne('');
-      if (!treffer.length) return;
-      aktiv = (aktiv + (e.key === 'ArrowDown' ? 1 : -1) + treffer.length) % treffer.length;
-      markiere();
-    } else if (e.key === 'Enter' && !liste.hidden) {
-      e.preventDefault(); // offene Liste: Enter wählt aus, statt das Formular abzuschicken
-      waehle(aktiv);
-    } else if (e.key === 'Escape' && !liste.hidden) {
-      e.preventDefault();
-      schliesse();
-      feld.select(); // Fokus bleibt: erneutes Tippen ersetzt den Text statt anzuhängen
-    }
-  });
-  // mousedown statt click, damit das Feld den Fokus nicht vorher verliert.
-  liste.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const eintrag = e.target.closest('li[data-i]');
-    if (eintrag) waehle(Number(eintrag.dataset.i));
-  });
-  select.addEventListener('change', zeigeAuswahl);
-  zeigeAuswahl();
-}
 
 async function ladeStammdaten() {
   const daten = await api('stammdaten.php');
@@ -262,7 +161,7 @@ async function speichere(ereignis) {
     status.textContent = `${bearbeiten ? 'Geändert' : 'Gespeichert'}: ${stunden(eintrag.hours_half_year)}`;
     await ladeEintraege();
   } catch (fehler) {
-    status.textContent = `Fehler: ${fehler.message}`;
+    status.textContent = `Fehler: ${kurzeMeldung(fehler)}`;
   }
 }
 
@@ -280,12 +179,19 @@ async function loesche(id) {
     $('formular-status').textContent = `Gelöscht: ${eintrag.class_code} · ${eintrag.teacher_code}`;
     await ladeEintraege();
   } catch (fehler) {
-    alert(`Löschen fehlgeschlagen: ${fehler.message}`);
+    alert(`Löschen fehlgeschlagen: ${kurzeMeldung(fehler)}`);
   }
 }
 
+// Auf dieser Seite keine Hinweise zur Servereinrichtung anzeigen, nur kurze Meldungen.
+const KEINE_VERBINDUNG = 'Keine Verbindung zum Server.';
+const kurzeMeldung = (fehler) => (fehler.verbindung ? KEINE_VERBINDUNG : fehler.message);
+
 function zeigeFehler(fehler) {
-  $('tabelle-zeilen').innerHTML = `<tr><td colspan="7">Daten konnten nicht geladen werden: ${esc(fehler.message)}</td></tr>`;
+  if (!fehler.verbindung) {
+    zeigeSeitenFehler(fehler.message);
+  }
+  $('tabelle-zeilen').innerHTML = `<tr><td colspan="7">Daten konnten nicht geladen werden.</td></tr>`;
 }
 
 $('formular').half_year.addEventListener('change', fuelleKlassen);
@@ -315,6 +221,10 @@ function exportBeschriftung() {
 }
 $('filter-lehrkraft').addEventListener('change', exportBeschriftung);
 $('export').addEventListener('click', () => {
+  if (!$('filter-schuljahr').value) {
+    zeigeSeitenFehler(`Export nicht möglich: ${KEINE_VERBINDUNG}`);
+    return;
+  }
   const parameter = new URLSearchParams({ school_year_id: $('filter-schuljahr').value });
   if ($('filter-lehrkraft').value) {
     parameter.set('teacher_id', $('filter-lehrkraft').value);
@@ -335,27 +245,27 @@ $('import-datei').addEventListener('change', async () => {
   const datei = $('import-datei').files[0];
   $('import-datei').value = ''; // dieselbe Datei soll nach einer Korrektur erneut wählbar sein
   if (!datei) return;
-  const schuljahr = $('filter-schuljahr').selectedOptions[0].textContent;
-  if (!confirm(`„${datei.name}“ importieren?\n\nAlle ${eintraege.length} Einträge im ${schuljahr} werden gelöscht und durch den Inhalt der Datei ersetzt. Das lässt sich nicht rückgängig machen.`)) {
-    return;
-  }
-  const daten = new FormData();
-  daten.append('datei', datei);
-  daten.append('school_year_id', $('filter-schuljahr').value);
-  zeigeImport('Importiere …', []);
   try {
-    const antwort = await fetch(`${API}import.php`, { method: 'POST', body: daten });
-    const ergebnis = await antwort.json().catch(() => ({}));
-    if (!antwort.ok) {
-      zeigeImport(ergebnis.fehler || `Serverfehler (${antwort.status})`, ergebnis.details || []);
+    const auswahl = $('filter-schuljahr').selectedOptions[0];
+    if (!auswahl) {
+      // Ohne geladene Stammdaten gibt es kein Schuljahr, in das importiert werden könnte.
+      zeigeImport(`Import nicht möglich: ${KEINE_VERBINDUNG}`, []);
       return;
     }
+    if (!confirm(`„${datei.name}“ importieren?\n\nAlle ${eintraege.length} Einträge im ${auswahl.textContent} werden gelöscht und durch den Inhalt der Datei ersetzt. Das lässt sich nicht rückgängig machen.`)) {
+      return;
+    }
+    const daten = new FormData();
+    daten.append('datei', datei);
+    daten.append('school_year_id', auswahl.value);
+    zeigeImport('Importiere …', []);
+    const ergebnis = await api('import.php', { method: 'POST', body: daten });
     zeigeImport(`Import erfolgreich: ${ergebnis.imported} Einträge übernommen, ${ergebnis.deleted} bisherige ersetzt.`, []);
     seite = 1;
     seiteLehrkraefte = 1;
     await ladeEintraege();
   } catch (fehler) {
-    zeigeImport(`Import fehlgeschlagen: ${fehler.message}`, []);
+    zeigeImport(`Import fehlgeschlagen: ${kurzeMeldung(fehler)}`, fehler.details || []);
   }
 });
 $('tabelle-zeilen').addEventListener('click', (ereignis) => {

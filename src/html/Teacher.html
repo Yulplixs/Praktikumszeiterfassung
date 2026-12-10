@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Lehrkräfte – BBS Einbeck</title>
-  <link rel="stylesheet" href="../css/globals.css" />
-  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/globals.css?v=8" />
+  <link rel="stylesheet" href="../css/style.css?v=8" />
 </head>
 <body>
   <!-- Icon-Sprite (Lucide-Stil) -->
@@ -27,12 +27,12 @@
   </svg>
 
   <header class="hauptnavigation">
-    <img class="logo" src="../img/bbs-einbeck-logo.svg" alt="BBS Einbeck" />
+    <a class="logo-link" href="index.html" title="Zur Bereichswahl"><img class="logo" src="../img/bbs-einbeck-logo.svg" alt="BBS Einbeck – zur Bereichswahl" /></a>
     <div class="trennlinie"></div>
     <div class="app-name">Praktikumsbetreuung</div>
 
     <nav class="bereiche">
-      <a class="bereich" href="index.html">Zeitbuchungen</a>
+      <a class="bereich" href="zeitbuchungen.html">Zeitbuchungen</a>
       <a class="bereich aktiv" href="Teacher.html">Lehrkräfte</a>
       <a class="bereich" href="classes.html">Klassen</a>
     </nav>
@@ -79,8 +79,8 @@
 
       <div class="formularzeile">
         <label class="feld feld-schueler">
-          <span class="feld-label">Kürzel *</span>
-          <input class="eingabe" name="code" type="text" maxlength="30" required />
+          <span class="feld-label">Kürzel * (max. 4 Zeichen)</span>
+          <input class="eingabe" name="code" type="text" maxlength="4" placeholder="z. B. MUE" required />
         </label>
         <label class="feld feld-schueler">
           <span class="feld-label">Titel</span>
@@ -136,7 +136,8 @@
     </section>
 
   </main>
-  <script src="../js/gemeinsam.js"></script>
-  <script src="../js/lehrkraefte.js"></script>
+  <!-- ?v= erhöhen, wenn sich eine Datei ändert: verhindert, dass der Browser alte Skripte aus dem Cache nimmt -->
+  <script src="../js/gemeinsam.js?v=8"></script>
+  <script src="../js/lehrkraefte.js?v=8"></script>
 </body>
 </html>

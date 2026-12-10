@@ -67,7 +67,8 @@ async function speichere(ereignis) {
 }
 
 function zeigeFehler(fehler) {
-  $('tabelle-zeilen').innerHTML = `<tr><td colspan="10">Daten konnten nicht geladen werden: ${esc(fehler.message)}</td></tr>`;
+  zeigeSeitenFehler(fehler.message);
+  $('tabelle-zeilen').innerHTML = `<tr><td colspan="10">Daten konnten nicht geladen werden.</td></tr>`;
 }
 
 $('filter-schuljahr').addEventListener('change', () => {
