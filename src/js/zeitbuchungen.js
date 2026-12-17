@@ -1,5 +1,5 @@
 // Seite "Betreuungszeiten": lädt Stammdaten und Einträge aus der API, filtert, blättert,
-// legt Einträge an, bearbeitet und löscht sie und startet den Excel-Export.
+// löscht Einträge, importiert Excel-Dateien und startet den Excel-Export.
 
 // Hilfsfunktionen ($, api, esc, stunden, normalisiere, optionen, macheCombobox) kommen aus gemeinsam.js.
 const PRO_SEITE = 25;
@@ -10,35 +10,12 @@ let eintraege = [];
 let zusammenfassung = { teachers: [], totals: {} };
 let seite = 1;
 let seiteLehrkraefte = 1;
-let bearbeiteId = null;
-let klassen = [];
-let klassenwerte = [];
 
 async function ladeStammdaten() {
   const daten = await api('stammdaten.php');
   optionen($('filter-schuljahr'), daten.schuljahre, 'id', (s) => `Schuljahr ${s.name}`);
   optionen($('filter-lehrkraft'), daten.lehrkraefte, 'id', (l) => `${l.code} – ${l.name}`);
-  klassen = daten.klassen;
-  klassenwerte = daten.klassenwerte;
-  fuelleKlassen();
-  optionen($('feld-lehrkraft'), daten.lehrkraefte, 'id', (l) => `${l.code} – ${l.name}`);
   macheCombobox($('filter-lehrkraft'));
-  macheCombobox($('feld-lehrkraft'));
-}
-
-// Nur Klassen mit Praktikumswochen im gewählten Schuljahr und Halbjahr; die API lehnt andere ab.
-function fuelleKlassen() {
-  const select = $('feld-klasse');
-  const vorher = select.value;
-  const halbjahr = $('formular').half_year.value;
-  const mitWochen = new Set(klassenwerte
-    .filter((w) => String(w.school_year_id) === $('filter-schuljahr').value && Number(w[`weeks_half_year_${halbjahr}`]) > 0)
-    .map((w) => w.code));
-  select.innerHTML = '';
-  optionen(select, klassen.filter((k) => mitWochen.has(k.code)), 'code', (k) => `${k.code} – ${k.name}`);
-  if ([...select.options].some((o) => o.value === vorher)) {
-    select.value = vorher;
-  }
 }
 
 async function ladeEintraege() {
@@ -76,7 +53,6 @@ function zeige() {
         <td class="rechts">${Number(e.hours_per_week).toLocaleString('de-DE')}</td>
         <td class="rechts fett">${stunden(e.hours_half_year)}</td>
         <td class="aktion-spalte">
-          <button class="icon-button" type="button" data-bearbeiten="${esc(e.id)}" aria-label="Eintrag ${esc(e.class_code)} ${esc(e.teacher_code)} bearbeiten"><svg class="icon"><use href="#i-pencil"/></svg></button>
           <button class="icon-button" type="button" data-loeschen="${esc(e.id)}" aria-label="Eintrag ${esc(e.class_code)} ${esc(e.teacher_code)} löschen"><svg class="icon"><use href="#i-trash"/></svg></button>
         </td>
       </tr>`).join('')
@@ -124,47 +100,6 @@ function neuFiltern() {
   zeige();
 }
 
-function setzeModus(eintrag) {
-  const formular = $('formular');
-  bearbeiteId = eintrag ? eintrag.id : null;
-  $('formular-titel').textContent = eintrag ? 'Eintrag bearbeiten' : 'Neuer Eintrag';
-  $('formular-knopf').textContent = eintrag ? 'Änderungen speichern' : 'Eintrag speichern';
-  $('formular-abbrechen').hidden = !eintrag;
-  if (eintrag) {
-    formular.half_year.value = eintrag.half_year;
-    fuelleKlassen(); // vor der Klasse, weil die Klassenliste vom Halbjahr abhängt
-    formular.class_code.value = eintrag.class_code;
-    formular.teacher_id.value = eintrag.teacher_id;
-    formular.teacher_id.dispatchEvent(new Event('change')); // Text der Lehrkraft-Combobox nachziehen
-    formular.student_count.value = eintrag.student_count;
-    $('formular-status').textContent = `Bearbeite ${eintrag.class_code} · ${eintrag.teacher_code}`;
-    formular.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    formular.class_code.focus({ preventScroll: true });
-  } else {
-    formular.student_count.value = '';
-  }
-}
-
-async function speichere(ereignis) {
-  ereignis.preventDefault();
-  const status = $('formular-status');
-  const werte = Object.fromEntries(new FormData(ereignis.target));
-  const bearbeiten = bearbeiteId !== null;
-  status.textContent = 'Speichere …';
-  try {
-    const eintrag = await api(bearbeiten ? `eintraege.php?id=${bearbeiteId}` : 'eintraege.php', {
-      method: bearbeiten ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...werte, school_year_id: $('filter-schuljahr').value }),
-    });
-    setzeModus(null);
-    status.textContent = `${bearbeiten ? 'Geändert' : 'Gespeichert'}: ${stunden(eintrag.hours_half_year)}`;
-    await ladeEintraege();
-  } catch (fehler) {
-    status.textContent = `Fehler: ${kurzeMeldung(fehler)}`;
-  }
-}
-
 async function loesche(id) {
   const eintrag = eintraege.find((e) => String(e.id) === id);
   const text = `Eintrag ${eintrag.class_code} · ${eintrag.teacher_code} · HJ ${eintrag.half_year} (${stunden(eintrag.hours_half_year)}) endgültig löschen?`;
@@ -173,10 +108,6 @@ async function loesche(id) {
   }
   try {
     await api(`eintraege.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (String(bearbeiteId) === id) {
-      setzeModus(null);
-    }
-    $('formular-status').textContent = `Gelöscht: ${eintrag.class_code} · ${eintrag.teacher_code}`;
     await ladeEintraege();
   } catch (fehler) {
     alert(`Löschen fehlgeschlagen: ${kurzeMeldung(fehler)}`);
@@ -194,11 +125,9 @@ function zeigeFehler(fehler) {
   $('tabelle-zeilen').innerHTML = `<tr><td colspan="7">Daten konnten nicht geladen werden.</td></tr>`;
 }
 
-$('formular').half_year.addEventListener('change', fuelleKlassen);
 $('filter-schuljahr').addEventListener('change', () => {
   seite = 1;
   seiteLehrkraefte = 1;
-  fuelleKlassen();
   ladeEintraege().catch(zeigeFehler);
 });
 $('filter-halbjahr').addEventListener('change', neuFiltern);
@@ -207,11 +136,6 @@ $('seite-zurueck').addEventListener('click', () => { seite--; zeige(); });
 $('seite-weiter').addEventListener('click', () => { seite++; zeige(); });
 $('lk-seite-zurueck').addEventListener('click', () => { seiteLehrkraefte--; zeige(); });
 $('lk-seite-weiter').addEventListener('click', () => { seiteLehrkraefte++; zeige(); });
-$('formular').addEventListener('submit', speichere);
-$('formular-abbrechen').addEventListener('click', () => {
-  setzeModus(null);
-  $('formular-status').textContent = 'Noch nicht gespeichert';
-});
 // Export folgt dem Lehrkraft-Filter: "Alle Lehrkräfte" = Gesamtexport, sonst nur die gewählte Lehrkraft.
 function exportBeschriftung() {
   const auswahl = $('filter-lehrkraft').selectedOptions[0];
@@ -271,9 +195,7 @@ $('import-datei').addEventListener('change', async () => {
 $('tabelle-zeilen').addEventListener('click', (ereignis) => {
   const knopf = ereignis.target.closest('button');
   if (!knopf) return;
-  if (knopf.dataset.bearbeiten) {
-    setzeModus(eintraege.find((e) => String(e.id) === knopf.dataset.bearbeiten));
-  } else if (knopf.dataset.loeschen) {
+  if (knopf.dataset.loeschen) {
     loesche(knopf.dataset.loeschen);
   }
 });

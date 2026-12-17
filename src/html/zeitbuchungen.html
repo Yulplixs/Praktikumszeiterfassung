@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Betreuungszeiten – BBS Einbeck</title>
-  <link rel="stylesheet" href="../css/globals.css?v=9" />
-  <link rel="stylesheet" href="../css/style.css?v=9" />
+  <link rel="stylesheet" href="../css/globals.css?v=10" />
+  <link rel="stylesheet" href="../css/style.css?v=10" />
 </head>
 <body>
   <!-- Icon-Sprite (Lucide-Stil) -->
@@ -124,49 +124,6 @@
       </div>
     </section>
 
-    <!-- Neuer Eintrag -->
-    <form class="karte neue-zeitbuchung" id="formular">
-      <div class="karte-kopf">
-        <div class="karte-titelzeile">
-          <h2 class="karte-titel" id="formular-titel">Neuer Eintrag</h2>
-          <span class="status" id="formular-status" role="status">Noch nicht gespeichert</span>
-        </div>
-        <span class="text-klein">* Pflichtfelder</span>
-      </div>
-
-      <div class="formularzeile">
-        <label class="feld feld-flex">
-          <span class="feld-label">Klasse *</span>
-          <select class="eingabe" name="class_code" id="feld-klasse" required></select>
-        </label>
-        <label class="feld feld-flex">
-          <span class="feld-label">Lehrkraftkürzel *</span>
-          <select class="eingabe" name="teacher_id" id="feld-lehrkraft" required></select>
-        </label>
-        <label class="feld feld-schueler">
-          <span class="feld-label">Schüleranzahl *</span>
-          <input class="eingabe" name="student_count" type="number" min="1" step="1" required />
-        </label>
-        <label class="feld feld-schueler">
-          <span class="feld-label">Halbjahr *</span>
-          <select class="eingabe" name="half_year" required>
-            <option value="1">Halbjahr 1</option>
-            <option value="2">Halbjahr 2</option>
-          </select>
-        </label>
-        <button class="button button-primaer button-gross" type="submit">
-          <svg class="icon"><use href="#i-plus"/></svg>
-          <span id="formular-knopf">Eintrag speichern</span>
-        </button>
-        <button class="button button-sekundaer button-gross" type="button" id="formular-abbrechen" hidden>Abbrechen</button>
-      </div>
-
-      <p class="hinweis">
-        <svg class="icon icon-klein"><use href="#i-info"/></svg>
-        Die Betreuungsstunden werden berechnet: Betreuungsfaktor × Schüleranzahl × Praktikumswochen des Halbjahres / 40, gerundet auf 3 Nachkommastellen.
-      </p>
-    </form>
-
     <!-- Tabelle + Auswertung -->
     <div class="buchungen-layout">
 
@@ -230,7 +187,7 @@
     </div>
   </main>
   <!-- ?v= erhöhen, wenn sich eine Datei ändert: verhindert, dass der Browser alte Skripte aus dem Cache nimmt -->
-  <script src="../js/gemeinsam.js?v=9"></script>
-  <script src="../js/zeitbuchungen.js?v=9"></script>
+  <script src="../js/gemeinsam.js?v=10"></script>
+  <script src="../js/zeitbuchungen.js?v=10"></script>
 </body>
 </html>
