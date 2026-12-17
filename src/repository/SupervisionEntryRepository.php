@@ -105,18 +105,19 @@ final class SupervisionEntryRepository
     }
 
     /**
-     * Löscht die Einträge der angegebenen Lehrkräfte in einem Schuljahr, beide Halbjahre (Import).
+     * Löscht in einem Schuljahr die Einträge der angegebenen Lehrkräfte im jeweiligen Halbjahr (Import).
      * Läuft innerhalb der Import-Transaktion, daher ohne eigene Transaktion.
      *
-     * @param non-empty-list<int> $teacherIds
+     * @param non-empty-list<array{int, int}> $teacherHalfYears Paare aus Lehrkraft-ID und Halbjahr
      */
-    public function deleteBySchoolYearAndTeachers(int $schoolYearId, array $teacherIds, int $deletedBy): int
+    public function deleteByTeacherHalfYears(int $schoolYearId, array $teacherHalfYears, int $deletedBy): int
     {
-        $placeholders = implode(',', array_fill(0, count($teacherIds), '?'));
+        $placeholders = implode(',', array_fill(0, count($teacherHalfYears), '(?,?)'));
         $statement = $this->pdo->prepare(
-            "DELETE FROM supervision_entries WHERE school_year_id = ? AND teacher_id IN ($placeholders)"
+            "DELETE FROM supervision_entries
+             WHERE school_year_id = ? AND (teacher_id, half_year) IN ($placeholders)"
         );
-        $statement->execute([$schoolYearId, ...$teacherIds]);
+        $statement->execute([$schoolYearId, ...array_merge(...$teacherHalfYears)]);
 
         $this->pdo->prepare(
             "INSERT INTO audit_log (user_id, action, entity_type, entity_id, created_at)

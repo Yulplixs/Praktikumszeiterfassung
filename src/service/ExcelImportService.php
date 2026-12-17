@@ -45,8 +45,8 @@ final class ExcelImportService
 
     /**
      * Importiert eine XLSX-Datei für ein bestimmtes Schuljahr und ersetzt dabei
-     * die bisherigen Einträge der Lehrkräfte, die in der Datei stehen (beide Halbjahre).
-     * Einträge anderer Lehrkräfte bleiben erhalten.
+     * je Lehrkraft und Halbjahr aus der Datei die bisherigen Einträge.
+     * Andere Lehrkräfte und das andere Halbjahr bleiben erhalten.
      *
      * Erst wird die ganze Datei geprüft und alle Zeilenfehler werden gesammelt.
      * Gespeichert wird nur eine fehlerfreie Datei, in einer Transaktion.
@@ -55,13 +55,21 @@ final class ExcelImportService
      * @param string $filePath Pfad zur hochgeladenen XLSX-Datei
      * @param int $schoolYearId ID des ausgewählten Schuljahres
      * @param int $userId Interne Datenbank-ID des angemeldeten Nutzers
+     * @param bool $dryRun Nur prüfen und Änderungen ermitteln, nichts speichern
      *
-     * @return array{imported: int, deleted: int, rows: int, errors: list<string>}
+     * @return array{
+     *     imported: int,
+     *     deleted: int,
+     *     rows: int,
+     *     errors: list<string>,
+     *     changes: list<array{teacher_code: string, half_year: int, deleted: int, imported: int}>
+     * }
      */
     public function import(
         string $filePath,
         int $schoolYearId,
-        int $userId
+        int $userId,
+        bool $dryRun = false
     ): array {
         if ($schoolYearId < 1) {
             throw new InvalidArgumentException(
@@ -121,7 +129,10 @@ final class ExcelImportService
              * Snapshot 7,82) und ließen sich aus Faktor und Wochen nicht exakt nachrechnen.
              */
             $existingHours = [];
+            $existingCounts = [];
             foreach ($this->entryRepository->findBySchoolYear($schoolYearId) as $existing) {
+                $group = $existing['teacher_id'] . '|' . $existing['half_year'];
+                $existingCounts[$group] = ($existingCounts[$group] ?? 0) + 1;
                 $existingHours[$this->snapshotKey($existing)] ??= [
                     'hours_per_week' => $existing['hours_per_week'],
                     'hours_half_year' => $existing['hours_half_year'],
@@ -130,10 +141,20 @@ final class ExcelImportService
 
             // Erst alle Zeilen berechnen, dann speichern: so werden alle Fehler auf einmal gemeldet.
             $entries = [];
+            $changes = []; // je Lehrkraft und Halbjahr aus der Datei
             foreach ($rows as $row) {
                 $entry = $this->prepareRow($row, $schoolYearId, $userId, $errors);
                 if ($entry !== null) {
                     $entries[] = ($existingHours[$this->snapshotKey($entry)] ?? []) + $entry;
+
+                    $group = $entry['teacher_id'] . '|' . $entry['half_year'];
+                    $changes[$group] ??= [
+                        'teacher_code' => $row['teacher_code'],
+                        'half_year' => $entry['half_year'],
+                        'deleted' => $existingCounts[$group] ?? 0,
+                        'imported' => 0,
+                    ];
+                    $changes[$group]['imported']++;
                 }
             }
 
@@ -142,12 +163,17 @@ final class ExcelImportService
                 'deleted' => 0,
                 'rows' => $rowCount,
                 'errors' => $errors,
+                'changes' => array_values($changes),
             ];
 
             if ($errors !== []) {
                 // Lese- und Berechnungsfehler entstehen in zwei Durchläufen; nach Blatt und Zeile ordnen.
                 sort($result['errors'], SORT_NATURAL);
 
+                return $result;
+            }
+
+            if ($dryRun) {
                 return $result;
             }
 
@@ -158,9 +184,12 @@ final class ExcelImportService
             $this->entryRepository->beginTransaction();
 
             try {
-                $result['deleted'] = $this->entryRepository->deleteBySchoolYearAndTeachers(
+                $result['deleted'] = $this->entryRepository->deleteByTeacherHalfYears(
                     $schoolYearId,
-                    array_values(array_unique(array_column($entries, 'teacher_id'))),
+                    array_map(
+                        static fn (string $group): array => array_map('intval', explode('|', $group)),
+                        array_keys($changes)
+                    ),
                     $userId
                 );
 

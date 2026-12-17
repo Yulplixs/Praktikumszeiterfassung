@@ -233,12 +233,22 @@ $('export').addEventListener('click', () => {
 });
 exportBeschriftung();
 
-// Import: ersetzt nach Bestätigung die Einträge der Lehrkräfte aus der Datei, andere Lehrkräfte bleiben.
+// Import: Server prüft die Datei, nach Bestätigung ersetzt er je Lehrkraft und Halbjahr aus der Datei die Einträge.
 function zeigeImport(titel, details) {
   $('import-ergebnis').hidden = false;
   $('import-titel').textContent = titel;
   $('import-fehler').innerHTML = details.map((d) => `<li>${esc(d)}</li>`).join('');
   $('import-fehler').hidden = !details.length;
+}
+// Text der Bestätigung, größter Verlust an Einträgen zuerst. Höchstens 10 Zeilen, sonst passt der Dialog nicht auf den Schirm.
+function importVorschau(dateiname, jahr, aenderungen) {
+  const zeilen = [...aenderungen]
+    .sort((a, b) => (b.deleted - b.imported) - (a.deleted - a.imported))
+    .map((a) => `${a.teacher_code}, HJ ${a.half_year}: ${a.deleted} bisher, ${a.imported} neu`);
+  const rest = zeilen.length - 10;
+  return `„${dateiname}“ importieren?\n\nDiese Einträge im ${jahr} werden gelöscht und durch den Inhalt der Datei ersetzt:\n`
+    + zeilen.slice(0, 10).join('\n') + (rest > 0 ? `\n… und ${rest} weitere` : '')
+    + '\n\nAlle anderen Einträge bleiben erhalten. Das lässt sich nicht rückgängig machen.';
 }
 $('import').addEventListener('click', () => $('import-datei').click());
 $('import-datei').addEventListener('change', async () => {
@@ -252,12 +262,17 @@ $('import-datei').addEventListener('change', async () => {
       zeigeImport(`Import nicht möglich: ${KEINE_VERBINDUNG}`, []);
       return;
     }
-    if (!confirm(`„${datei.name}“ importieren?\n\nFür jede Lehrkraft in der Datei werden alle bisherigen Einträge im ${auswahl.textContent} (beide Halbjahre) gelöscht und durch den Inhalt der Datei ersetzt. Einträge anderer Lehrkräfte bleiben erhalten. Das lässt sich nicht rückgängig machen.`)) {
-      return;
-    }
     const daten = new FormData();
     daten.append('datei', datei);
     daten.append('school_year_id', auswahl.value);
+    daten.append('nur_pruefen', '1');
+    zeigeImport('Prüfe Datei …', []);
+    const { changes } = await api('import.php', { method: 'POST', body: daten });
+    if (!confirm(importVorschau(datei.name, auswahl.textContent, changes))) {
+      $('import-ergebnis').hidden = true;
+      return;
+    }
+    daten.delete('nur_pruefen');
     zeigeImport('Importiere …', []);
     const ergebnis = await api('import.php', { method: 'POST', body: daten });
     zeigeImport(`Import erfolgreich: ${ergebnis.imported} Einträge übernommen, ${ergebnis.deleted} bisherige ersetzt.`, []);

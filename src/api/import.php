@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-// POST multipart: datei (XLSX im Exportformat), school_year_id
-// -> ersetzt im Schuljahr die Einträge der Lehrkräfte aus der Datei, andere Lehrkräfte bleiben unverändert.
+// POST multipart: datei (XLSX im Exportformat), school_year_id[, nur_pruefen=1]
+// -> ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert.
+// Mit nur_pruefen=1 wird nichts gespeichert: 200 {rows, changes: [{teacher_code, half_year, deleted, imported}]}.
 // Antwort 200 {imported, deleted, rows}, 422 {fehler, details[]} bei fehlerhaften Zeilen oder leerer Datei.
-// Jeder Versuch wird in import_batches protokolliert.
+// Jeder Versuch wird in import_batches protokolliert, eine fehlerfreie Prüfung nicht.
 
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/../../vendor/autoload.php';
@@ -51,10 +52,11 @@ $service = new ExcelImportService(
     $eintraege
 );
 $protokoll = new ImportBatchRepository($pdo);
+$nurPruefen = ($_POST['nur_pruefen'] ?? '') === '1';
 $pruefsumme = hash_file('sha256', $datei['tmp_name']);
 
 try {
-    $ergebnis = $service->import($datei['tmp_name'], $schoolYearId, BENUTZER_ID);
+    $ergebnis = $service->import($datei['tmp_name'], $schoolYearId, BENUTZER_ID, $nurPruefen);
 } catch (Throwable $e) {
     // Datei unlesbar, Blatt fehlt oder Überschrift falsch.
     $protokoll->log($schoolYearId, BENUTZER_ID, $pruefsumme, 'failed', 0, 1);
@@ -75,6 +77,10 @@ if ($ergebnis['errors'] !== []) {
         'fehler' => count($ergebnis['errors']) . ' fehlerhafte Zeile(n). Es wurde nichts geändert.',
         'details' => $ergebnis['errors'],
     ], 422);
+}
+
+if ($nurPruefen) {
+    antworte(['rows' => $ergebnis['rows'], 'changes' => $ergebnis['changes']]);
 }
 
 $protokoll->log($schoolYearId, BENUTZER_ID, $pruefsumme, 'imported', $ergebnis['rows'], 0);

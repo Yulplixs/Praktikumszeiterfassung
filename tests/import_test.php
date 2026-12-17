@@ -48,10 +48,10 @@ try {
         'SELECT half_year, class_id, teacher_id, student_count, factor_snapshot, weeks_snapshot, hours_per_week, hours_half_year
          FROM supervision_entries ORDER BY 1, 2, 3, 4, 5, 6, 7, 8'
     )->fetchAll(PDO::FETCH_NUM);
-    $importiere = static function (array $zeilen) use ($export, $import, $datei): array|string {
+    $importiere = static function (array $zeilen, bool $nurPruefen = false) use ($export, $import, $datei): array|string {
         $export->export(1, $zeilen, $datei);
         try {
-            return $import->import($datei, 1, 1);
+            return $import->import($datei, 1, 1, $nurPruefen);
         } catch (DomainException $e) {
             return $e->getMessage();
         }
@@ -72,21 +72,35 @@ try {
     $ergebnis = $importiere($zuViele);
     pruefe('1000 Schüler werden abgelehnt', is_array($ergebnis) && count($ergebnis['errors']) === 1 && $stand() === $vorher);
 
-    // Nur ein Eintrag einer Lehrkraft mit mehreren Einträgen, wie aus der Lehrkraft-Maske
-    $anzahlen = array_count_values(array_column($alle, 'teacher_id'));
-    arsort($anzahlen);
-    $lehrkraft = array_key_first($anzahlen);
-    $eigene = array_values(array_filter($alle, static fn (array $e): bool => (int) $e['teacher_id'] === $lehrkraft));
-    $andere = static fn (array $zeilen): array => array_values(
-        array_filter($zeilen, static fn (array $z): bool => (int) $z[2] !== $lehrkraft)
+    // Nur ein Eintrag aus Halbjahr 1 einer Lehrkraft mit Einträgen in beiden Halbjahren, wie aus der Lehrkraft-Maske
+    $lehrkraft = (int) $pdo->query(
+        'SELECT teacher_id FROM supervision_entries GROUP BY teacher_id
+         HAVING SUM(half_year = 1) > 1 AND SUM(half_year = 2) > 0 ORDER BY COUNT(*) DESC LIMIT 1'
+    )->fetchColumn();
+    $ersetzt = array_values(array_filter(
+        $alle,
+        static fn (array $e): bool => (int) $e['teacher_id'] === $lehrkraft && (int) $e['half_year'] === 1
+    ));
+    $rest = static fn (array $zeilen): array => array_values(
+        array_filter($zeilen, static fn (array $z): bool => (int) $z[2] !== $lehrkraft || (int) $z[0] !== 1)
     );
-    $ergebnis = $importiere([$eigene[0]]);
+    $aenderungen = [[
+        'teacher_code' => $ersetzt[0]['teacher_code'],
+        'half_year' => 1,
+        'deleted' => count($ersetzt),
+        'imported' => 1,
+    ]];
+
+    $ergebnis = $importiere([$ersetzt[0]], true);
+    pruefe('Vorschau nennt die Änderungen und speichert nichts', $ergebnis['changes'] === $aenderungen && $stand() === $vorher);
+
+    $ergebnis = $importiere([$ersetzt[0]]);
     pruefe(
-        'Datei einer Lehrkraft ersetzt nur deren Einträge',
+        'Import ersetzt nur Lehrkraft und Halbjahr aus der Datei',
         $ergebnis['imported'] === 1
-            && $ergebnis['deleted'] === $anzahlen[$lehrkraft]
-            && count($stand()) === count($vorher) - $anzahlen[$lehrkraft] + 1
-            && $andere($stand()) === $andere($vorher)
+            && $ergebnis['deleted'] === count($ersetzt)
+            && count($stand()) === count($vorher) - count($ersetzt) + 1
+            && $rest($stand()) === $rest($vorher)
     );
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS ' . TEST_DB);

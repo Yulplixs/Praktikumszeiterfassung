@@ -45,7 +45,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `PUT api/eintraege.php?id=5` (JSON wie POST, ohne `school_year_id`) | Eintrag mit aktuellen Klassenwerten neu berechnen und überschreiben, Zeile in `audit_log` |
 | `DELETE api/eintraege.php?id=5` | Eintrag endgültig löschen, Zeile in `audit_log` |
 | `GET api/export.php?school_year_id=1[&teacher_id=5]` | XLSX-Download (Blätter: Praktikumsbetreuung I, II, Zusammenfassung je Lehrkraft). Ohne `teacher_id` Gesamtexport, mit `teacher_id` nur diese Lehrkraft (Dateiname mit Kürzel, Umlaute als AE/OE/UE) |
-| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`) | Ersetzt im Schuljahr die Einträge der Lehrkräfte aus der Datei (beide Halbjahre), andere Lehrkräfte bleiben unverändert. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler oder keine Einträge hat; dann wird nichts geändert. Jeder Versuch steht in `import_batches` (`imported` / `rejected` / `failed`) |
+| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`; optional `nur_pruefen=1`) | Ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert. Mit `nur_pruefen=1` wird nichts gespeichert, die Antwort nennt in `changes[]` bisherige und neue Einträge. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler oder keine Einträge hat; dann wird nichts geändert. Jeder Versuch außer einer fehlerfreien Prüfung steht in `import_batches` (`imported` / `rejected` / `failed`) |
 
 Fehler kommen als `{"fehler": "..."}` zurück: 404 bei unbekanntem Eintrag oder Schuljahr, 409 beim Löschen einer
 Lehrkraft mit Einträgen, 422 bei ungültiger Eingabe (auch: Klasse ohne Praktikumswochen im gewählten Halbjahr),
@@ -125,9 +125,10 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 | 2026-12-10 | Zwei Masken ohne Anmeldung: Startseite `src/html/index.html` mit Bereichswahl. Verwaltung (Import, Einträge anlegen/bearbeiten/löschen, Lehrkräfte, Klassen) unter `zeitbuchungen.html` (vorher `index.html`), Lehrkraft unter `lehrkraft.html`. Das Logo führt zur Bereichswahl. Die Trennung ist nur Oberfläche, der Schutz kommt mit der Anmeldung |
 | 2026-12-10 | Lehrkraft-Maske speichert nicht in der DB: Einträge werden im Browser (`localStorage`) gesammelt, mit Faktor und Wochen aus `GET api/klassen.php` vorberechnet (wie `InternshipHoursCalculator`) und als XLSX im Exportformat heruntergeladen (`src/js/xlsx.js`, ohne Bibliothek). Die Verwaltung importiert die Datei; dabei rechnet der Server verbindlich nach |
 | 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API erlaubt weiter 30 Zeichen (siehe Offene Punkte) |
-| 2026-12-16 | Import ersetzt nur die Einträge der Lehrkräfte aus der Datei, beide Halbjahre (ändert die Entscheidung vom 2026-11-19). Wer alle Zeilen einer Lehrkraft aus dem Gesamtexport entfernt, löscht sie damit nicht mehr; das geht nur in der Oberfläche. Eine Datei ohne Einträge wird abgelehnt |
+| 2026-12-16 | Import ersetzt nur die Einträge je Lehrkraft und Halbjahr aus der Datei (ändert die Entscheidung vom 2026-11-19). Wer alle Zeilen einer Lehrkraft in einem Halbjahr aus dem Gesamtexport entfernt, löscht sie damit nicht mehr; das geht nur in der Oberfläche. Eine Datei ohne Einträge wird abgelehnt |
+| 2026-12-16 | Vor dem Import zeigt die Verwaltung je Lehrkraft und Halbjahr „x bisher, y neu“. Grund: Die Lehrkraft-Maske zeigt die Einträge der DB nicht. Wer dort nur einen Eintrag nachträgt, ersetzt beim Import alle bisherigen dieses Halbjahres |
 | 2026-12-16 | Schülerzahl: ganze Zahl von 1 bis 999 in Masken, API und Import (größter Bestandswert: 14) |
-| 2026-12-16 | Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab, wie der Import. Nur ohne Server werden unbekannte Klassen ungeprüft übernommen |
+| 2026-12-16 | Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab, wie der Import. Nur ohne Server werden unbekannte Klassen ungeprüft übernommen. Vor dem Download werden alle gespeicherten Einträge erneut geprüft |
 
 ## 6. Offene Punkte
 

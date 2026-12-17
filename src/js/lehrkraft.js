@@ -405,6 +405,27 @@ function exportiere() {
     melde('Noch keine Einträge zum Herunterladen. Bitte zuerst einen Eintrag hinzufügen.', 'fehler');
     return;
   }
+  if (laedt) {
+    throw new Error('Die Klassenwerte werden noch geladen. Bitte einen Moment warten und erneut versuchen.');
+  }
+  if (!schuljahr) {
+    throw new Error('Bitte oben ein bekanntes Schuljahr eintragen, z. B. 2026/2027.');
+  }
+  // Gespeicherte Einträge erneut prüfen: Sie können aus einer älteren Version oder ohne Server erfasst sein.
+  const ungueltig = liste.flatMap((e) => {
+    try {
+      if (lehrkraefte && !lehrkraefte.some((l) => l.code.toUpperCase() === e.teacher_code)) {
+        throw new Error(`Das Kürzel ${e.teacher_code} ist nicht bekannt.`);
+      }
+      berechne(e.class_code, e.half_year, Number(e.student_count));
+      return [];
+    } catch (fehler) {
+      return [`${e.class_code} · ${e.teacher_code} · HJ ${e.half_year} (${fehler.message})`];
+    }
+  });
+  if (ungueltig.length) {
+    throw new Error(`Bitte diese Einträge unten korrigieren oder löschen: ${ungueltig.join('; ')}`);
+  }
   const kuerzel = [...new Set(liste.map((e) => e.teacher_code))];
   const dateiname = `Praktikumsbetreuung_${dateiTeil(normalisiereSchuljahr($('filter-schuljahr').value) || 'Schuljahr')}_${
     kuerzel.length === 1 ? dateiTeil(kuerzel[0]) : 'Lehrkraefte'}.xlsx`;
