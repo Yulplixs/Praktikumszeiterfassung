@@ -54,6 +54,12 @@ function bearbeite(klasse) {
 async function speichere(ereignis) {
   ereignis.preventDefault();
   const werte = Object.fromEntries(new FormData(ereignis.target));
+  // Nur nachfragen, nicht ablehnen: BEGS1, BEST1 und HEP2 weichen laut Spezifikation 4.1 ab. Bis 0,02 ist es Rundung (HEP1, SOT).
+  const summe = Number(werte.weeks_half_year_1) + Number(werte.weeks_half_year_2);
+  if (Math.abs(werte.weeks_total - summe) > 0.02
+    && !confirm(`Wochen gesamt (${zahl(werte.weeks_total)}) passt nicht zu HJ 1 + HJ 2 (${zahl(summe)}). Trotzdem speichern?`)) {
+    return;
+  }
   $('formular-status').textContent = 'Speichere …';
   try {
     await sendeJson(

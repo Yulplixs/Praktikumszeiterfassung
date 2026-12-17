@@ -38,7 +38,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `GET api/klassen.php?school_year_id=1` | Klassen mit Faktor, Wochen (gesamt, HJ1, HJ2), Anzahl Einträge und Stunden je Halbjahr |
 | `PUT api/klassen.php?class_id=3&school_year_id=1` (JSON: `supervision_factor`, `weeks_total`, `weeks_half_year_1`, `weeks_half_year_2`, je 0 bis 9999) | Klassenwerte setzen (legt fehlende `class_rules`-Zeile an), Zeile in `audit_log` |
 | `GET api/lehrkraefte.php?school_year_id=1` | Lehrkräfte mit Anzahl Einträge und Stunden je Halbjahr |
-| `POST api/lehrkraefte.php` / `PUT ...?id=5` (JSON: `code` Pflicht, `title`, `firstname`, `surname`) | Lehrkraft anlegen bzw. ändern. Kürzel wird groß geschrieben und muss eindeutig sein |
+| `POST api/lehrkraefte.php` / `PUT ...?id=5` (JSON: `code` Pflicht, `title`, `firstname`, `surname`) | Lehrkraft anlegen bzw. ändern. Kürzel wird groß geschrieben, hat höchstens 4 Zeichen und muss eindeutig sein |
 | `DELETE api/lehrkraefte.php?id=5` | Lehrkraft löschen, nur ohne Einträge (sonst 409) |
 | `GET api/eintraege.php?school_year_id=1` | Einträge eines Schuljahres und Summen je Lehrkraft |
 | `POST api/eintraege.php` (JSON: `school_year_id`, `half_year`, `class_code`, `teacher_id`, `student_count`) | Eintrag berechnen und speichern |
@@ -86,6 +86,10 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 `bootstrap.php`, `config.php`, Klassen, Doku und Verzeichnisse antworten mit 404, auch bei Groß-/Kleinschreibung und
 `../` bzw. `%2e%2e`.
 
+Getestet am 2026-12-17 mit PHP 8.2.12 in Edge und Firefox (Playwright), je über den PHP-Server und Apache: Einträge, Klassen und
+Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Dazu `tests/import_test.php` und
+`tests/lehrkraefte_api_test.php`.
+
 ## 5. Entscheidungen
 
 | Datum | Entscheidung |
@@ -124,11 +128,14 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 | 2026-12-03 | Zielbranch ist `dev` (PRs #7 bis #9). `feature/db-anbindung` ist vollständig in `dev` und gelöscht. Neue Arbeit zweigt von `dev` ab |
 | 2026-12-10 | Zwei Masken ohne Anmeldung: Startseite `src/html/index.html` mit Bereichswahl. Verwaltung (Import, Einträge anlegen/bearbeiten/löschen, Lehrkräfte, Klassen) unter `zeitbuchungen.html` (vorher `index.html`), Lehrkraft unter `lehrkraft.html`. Das Logo führt zur Bereichswahl. Die Trennung ist nur Oberfläche, der Schutz kommt mit der Anmeldung |
 | 2026-12-10 | Lehrkraft-Maske speichert nicht in der DB: Einträge werden im Browser (`localStorage`) gesammelt, mit Faktor und Wochen aus `GET api/klassen.php` vorberechnet (wie `InternshipHoursCalculator`) und als XLSX im Exportformat heruntergeladen (`src/js/xlsx.js`, ohne Bibliothek). Die Verwaltung importiert die Datei; dabei rechnet der Server verbindlich nach |
-| 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API erlaubt weiter 30 Zeichen (siehe Offene Punkte) |
+| 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API-Grenze folgte am 2026-12-17 |
 | 2026-12-16 | Import ersetzt nur die Einträge je Lehrkraft und Halbjahr aus der Datei (ändert die Entscheidung vom 2026-11-19). Wer alle Zeilen einer Lehrkraft in einem Halbjahr aus dem Gesamtexport entfernt, löscht sie damit nicht mehr; das geht nur in der Oberfläche. Eine Datei ohne Einträge wird abgelehnt |
 | 2026-12-16 | Vor dem Import zeigt die Verwaltung je Lehrkraft und Halbjahr „x bisher, y neu“. Grund: Die Lehrkraft-Maske zeigt die Einträge der DB nicht. Wer dort nur einen Eintrag nachträgt, ersetzt beim Import alle bisherigen dieses Halbjahres |
 | 2026-12-16 | Schülerzahl: ganze Zahl von 1 bis 999 in Masken, API und Import (größter Bestandswert: 14) |
 | 2026-12-16 | Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab, wie der Import. Nur ohne Server werden unbekannte Klassen ungeprüft übernommen. Vor dem Download werden alle gespeicherten Einträge erneut geprüft |
+| 2026-12-17 | Verwaltung: Das Formular zum Anlegen und Bearbeiten bleibt, ist aber eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift in der Tabelle. Grund: Ohne Formular ließe sich ein Tippfehler nur durch Löschen und einen Import korrigieren, der alle Einträge der Lehrkraft im Halbjahr ersetzt |
+| 2026-12-17 | Kürzel haben auch in der API höchstens 4 Zeichen, gezählt nach der Großschreibung (aus ß wird SS) |
+| 2026-12-17 | Seite Klassen fragt nach, wenn „Wochen gesamt“ um mehr als 0,02 von HJ 1 + HJ 2 abweicht. Keine Ablehnung, weil BEGS1, BEST1 und HEP2 laut Spezifikation 4.1 abweichen. Die Stunden hängen nicht von „Wochen gesamt“ ab. Die API prüft die Summe nicht |
 
 ## 6. Offene Punkte
 
@@ -149,6 +156,3 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
   0-h-Einträge neu speichern.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).
-
-- **Kürzel max. 4 Zeichen (Backend):** In `api/lehrkraefte.php` die Länge für `code` von 30 auf 4 setzen, damit die Grenze
-  nicht nur im Browser gilt.

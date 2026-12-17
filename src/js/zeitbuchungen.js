@@ -131,6 +131,7 @@ function setzeModus(eintrag) {
   $('formular-knopf').textContent = eintrag ? 'Änderungen speichern' : 'Eintrag speichern';
   $('formular-abbrechen').hidden = !eintrag;
   if (eintrag) {
+    $('formular-bereich').open = true;
     formular.half_year.value = eintrag.half_year;
     fuelleKlassen(); // vor der Klasse, weil die Klassenliste vom Halbjahr abhängt
     formular.class_code.value = eintrag.class_code;
@@ -158,6 +159,9 @@ async function speichere(ereignis) {
       body: JSON.stringify({ ...werte, school_year_id: $('filter-schuljahr').value }),
     });
     setzeModus(null);
+    if (bearbeiten) {
+      $('formular-bereich').open = false; // nach dem Anlegen bleibt es für den nächsten Eintrag offen
+    }
     status.textContent = `${bearbeiten ? 'Geändert' : 'Gespeichert'}: ${stunden(eintrag.hours_half_year)}`;
     await ladeEintraege();
   } catch (fehler) {
@@ -175,6 +179,7 @@ async function loesche(id) {
     await api(`eintraege.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (String(bearbeiteId) === id) {
       setzeModus(null);
+      $('formular-bereich').open = false;
     }
     $('formular-status').textContent = `Gelöscht: ${eintrag.class_code} · ${eintrag.teacher_code}`;
     await ladeEintraege();
@@ -210,7 +215,8 @@ $('lk-seite-weiter').addEventListener('click', () => { seiteLehrkraefte++; zeige
 $('formular').addEventListener('submit', speichere);
 $('formular-abbrechen').addEventListener('click', () => {
   setzeModus(null);
-  $('formular-status').textContent = 'Noch nicht gespeichert';
+  $('formular-bereich').open = false;
+  $('formular-status').textContent = '';
 });
 // Export folgt dem Lehrkraft-Filter: "Alle Lehrkräfte" = Gesamtexport, sonst nur die gewählte Lehrkraft.
 function exportBeschriftung() {

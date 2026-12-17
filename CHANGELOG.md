@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-17
+
+**Geändert**
+- Betreuungszeiten: Das Formular zum Anlegen und Bearbeiten ist eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift.
+- Seite Klassen fragt nach, wenn „Wochen gesamt“ nicht zu HJ 1 + HJ 2 passt.
+
+**Behoben**
+- API lehnt Lehrkraft-Kürzel mit mehr als 4 Zeichen ab. Bisher galt die Grenze nur im Browser.
+
+**Neu**
+- `tests/lehrkraefte_api_test.php`: Test der Kürzel-Prüfung gegen eine eigene Wegwerf-Datenbank.
+
 ## 2026-12-16
 
 **Behoben**

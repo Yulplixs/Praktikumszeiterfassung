@@ -48,15 +48,15 @@ if (!is_array($eingabe)) {
     antworte(['fehler' => 'Ungültiger JSON-Body.'], 400);
 }
 
-// Längen wie in der Tabelle teachers
+// Längen wie in der Tabelle teachers, Kürzel höchstens 4 Zeichen. Erst großschreiben, denn aus ß wird SS.
+$eingabe['code'] = mb_strtoupper((string) ($eingabe['code'] ?? ''));
 $werte = [];
-foreach (['code' => 30, 'title' => 20, 'firstname' => 50, 'surname' => 50] as $feld => $max) {
+foreach (['code' => 4, 'title' => 20, 'firstname' => 50, 'surname' => 50] as $feld => $max) {
     $werte[$feld] = trim((string) ($eingabe[$feld] ?? ''));
     if (mb_strlen($werte[$feld]) > $max) {
         antworte(['fehler' => "Das Feld $feld darf höchstens $max Zeichen haben."], 422);
     }
 }
-$werte['code'] = mb_strtoupper($werte['code']);
 if ($werte['code'] === '') {
     antworte(['fehler' => 'Das Kürzel ist ein Pflichtfeld.'], 422);
 }
