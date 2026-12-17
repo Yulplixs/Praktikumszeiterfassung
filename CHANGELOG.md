@@ -16,8 +16,8 @@
 - Lehrkraft-Maske: Die Meldung beim gestoppten Download ist auch auf schmalen Bildschirmen sichtbar.
 
 **Neu**
-- PHPUnit 11 mit den Testklassen `ExcelImportServiceTest` und `LehrkraefteApiTest` (Aufruf: `php vendor/bin/phpunit`). Sie ersetzen
-  `tests/import_test.php` vom 2026-12-16.
+- PHPUnit 11 mit Testklassen für Berechnung, Excel-Import und -Export und alle API-Endpunkte (Aufruf: `php vendor/bin/phpunit`).
+  Sie ersetzen `tests/import_test.php` vom 2026-12-16.
 
 ## 2026-12-16
 

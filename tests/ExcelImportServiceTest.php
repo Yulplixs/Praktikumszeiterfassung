@@ -10,13 +10,9 @@ use App\Service\ExcelExportService;
 use App\Service\ExcelImportService;
 use App\Service\InternshipHoursCalculator;
 use DomainException;
-use PDO;
 
 final class ExcelImportServiceTest extends DatabaseTestCase
 {
-    private const SCHULJAHR = 1;
-    private const BENUTZER = 1;
-
     private ExcelExportService $export;
     private ExcelImportService $import;
     private string $datei;
@@ -39,7 +35,6 @@ final class ExcelImportServiceTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         unlink($this->datei);
-        parent::tearDown();
     }
 
     public function testGesamtexportImportierenAendertNichts(): void
@@ -96,14 +91,12 @@ final class ExcelImportServiceTest extends DatabaseTestCase
     public function testProtokollNenntSchuljahrLehrkraftUndHalbjahr(): void
     {
         $ersetzt = $this->eintraegeEinerLehrkraftImErstenHalbjahr();
-        $this->pdo->exec('DELETE FROM audit_log');
 
         $this->importiere([$ersetzt[0]], erwartet: $this->aenderungen($ersetzt));
 
-        $protokoll = $this->pdo->query("SELECT CONCAT_WS('|', action, entity_type, entity_id) FROM audit_log ORDER BY id");
         self::assertSame(
             ['replace_by_import|school_year|1', 'replace_by_import_hj1|teacher|' . $ersetzt[0]['teacher_id']],
-            $protokoll->fetchAll(PDO::FETCH_COLUMN)
+            $this->protokoll()
         );
     }
 
@@ -123,6 +116,32 @@ final class ExcelImportServiceTest extends DatabaseTestCase
         self::assertSame($rest($this->vorher), $rest($this->stand()));
     }
 
+    public function testAlleFehlerhaftenZeilenWerdenGemeldetUndNichtsGespeichert(): void
+    {
+        $ergebnis = $this->importiere([
+            ['class_code' => 'GIBTSNICHT'] + $this->alle[0],
+            $this->alle[1],
+            ['teacher_code' => 'ZZZZ'] + $this->alle[2],
+        ]);
+
+        self::assertCount(2, $ergebnis['errors']);
+        self::assertStringContainsString('GIBTSNICHT', $ergebnis['errors'][0]);
+        self::assertStringContainsString('ZZZZ', $ergebnis['errors'][1]);
+        self::assertSame($this->vorher, $this->stand());
+    }
+
+    public function testFaktorUndWochenAusDerDateiHabenVorrang(): void
+    {
+        $zeile = ['class_code' => 'P1', 'half_year' => 1, 'student_count' => 10, 'factor_snapshot' => 2, 'weeks_snapshot' => 4];
+
+        $this->importiere([$zeile + $this->alle[0]]);
+
+        // 2 × 10 × 4 / 40; die Stunden in der Datei werden ignoriert
+        self::assertSame('2.000', $this->wert(
+            'SELECT hours_half_year FROM supervision_entries WHERE factor_snapshot = 2 AND weeks_snapshot = 4'
+        ));
+    }
+
     private function importiere(array $zeilen, bool $nurPruefen = false, ?array $erwartet = null): array
     {
         $this->export->export(self::SCHULJAHR, $zeilen, $this->datei);
@@ -140,15 +159,6 @@ final class ExcelImportServiceTest extends DatabaseTestCase
             self::assertStringContainsString($meldung, $e->getMessage());
         }
         self::assertSame($this->vorher, $this->stand());
-    }
-
-    /** Alle Einträge ohne IDs und Zeitstempel, denn der Import fügt die Einträge neu ein. */
-    private function stand(): array
-    {
-        return $this->pdo->query(
-            'SELECT half_year, class_id, teacher_id, student_count, factor_snapshot, weeks_snapshot, hours_per_week, hours_half_year
-             FROM supervision_entries ORDER BY 1, 2, 3, 4, 5, 6, 7, 8'
-        )->fetchAll(PDO::FETCH_NUM);
     }
 
     /** Lehrkraft mit mehreren Einträgen in Halbjahr 1 und mindestens einem in Halbjahr 2. */

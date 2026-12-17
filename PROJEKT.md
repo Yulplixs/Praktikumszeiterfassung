@@ -26,7 +26,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `src/js/` | `gemeinsam.js` (Hilfsfunktionen aller Seiten inkl. Combobox), `zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js`, `lehrkraft.js` (je Seite, laden per `fetch` aus der API), `xlsx.js` (Excel-Datei im Browser erzeugen) |
 | `src/api/` | JSON-API in reinem PHP: `bootstrap.php` (Autoloader, PDO, Fehler), `stammdaten.php`, `eintraege.php`, `klassen.php`, `lehrkraefte.php`, `export.php`, `import.php` |
 | `src/model/`, `src/repository/`, `src/service/` | Fachlogik: `ClassRule`, Repositories (PDO, einziger Ort mit SQL), `InternshipHoursCalculator`, Excel-Import/-Export |
-| `tests/`, `phpunit.xml` | PHPUnit-Testklassen: `ExcelImportServiceTest`, `LehrkraefteApiTest`, Basisklasse `DatabaseTestCase` |
+| `tests/`, `phpunit.xml` | PHPUnit-Testklassen, siehe Tests in Abschnitt 4 |
 | `src/database/praktikumsbetreuung.sql` | MariaDB-Dump (Schema + Stammdaten + Bestandseinträge) |
 | `src/database/class_rules_4_1.sql` | Klassenwerte aus Spezifikation 4.1 nachtragen |
 | `src/database/nachtrag_excel_2026_11.sql` | 6 fehlende Lehrkraft-Kürzel und ihre 17 Einträge aus der Excel-Vorlage nachtragen, Wochen-Snapshots korrigieren |
@@ -81,8 +81,19 @@ PHPUnit-Testklassen liegen in `tests/`. `composer install` installiert PHPUnit m
 C:\xampp\php\php.exe vendor/bin/phpunit --testdox
 ```
 Die Tests legen die Datenbank `praktikum_phpunit` an und löschen sie am Ende. Die echte Datenbank bleibt unberührt.
-Neue Testklassen heißen `<Klasse>Test.php` und werden automatisch gefunden. Mit Datenbank erben sie von
-`Tests\DatabaseTestCase`, sonst direkt von `PHPUnit\Framework\TestCase`.
+Port 8099 muss frei sein.
+
+| Testklasse | Prüft |
+|---|---|
+| `ClassRuleTest` | Klassenwerte: Wochen je Halbjahr, ungültige Werte |
+| `InternshipHoursCalculatorTest` | Berechnung nach 4.2, Rundung, Summen, Kontrollwert der Bestandsdaten |
+| `ExcelExportServiceTest`, `ExcelImportServiceTest` | Aufbau der Datei, Ersetzen je Lehrkraft und Halbjahr, Vorschau, Fehlerzeilen |
+| `EintraegeApiTest`, `KlassenApiTest`, `LehrkraefteApiTest`, `StammdatenApiTest` | Endpunkte inkl. Fehlerfälle und `audit_log` |
+| `ExcelApiTest` | Download, Upload, Vorschau, `import_batches` |
+
+Neue Testklassen heißen `<Klasse>Test.php` und werden automatisch gefunden. Sie erben von `Tests\ApiTestCase` (Endpunkte),
+`Tests\DatabaseTestCase` (nur Datenbank) oder `PHPUnit\Framework\TestCase` (ohne beides). Die Oberfläche (JavaScript) ist
+damit nicht abgedeckt.
 
 Getestet am 2026-11-19 mit XAMPP 8.1.6 (MariaDB 10.4.24): Stammdaten, Einträge lesen, Summen je Lehrkraft
 (Kontrollwert 74,595 h bei 172 Bestandseinträgen), Eintrag anlegen (P1, HJ1, 10 Schüler → 1,956 h) und die

@@ -4,102 +4,81 @@ declare(strict_types=1);
 
 namespace Tests;
 
-/**
- * Prüft die Kürzel-Grenze in src/api/lehrkraefte.php über HTTP.
- * Startet dafür einen PHP-Server auf einer Kopie von src/, deren config.php auf die Testdatenbank zeigt.
- */
-final class LehrkraefteApiTest extends DatabaseTestCase
+use PHPUnit\Framework\Attributes\DataProvider;
+
+final class LehrkraefteApiTest extends ApiTestCase
 {
-    private const HOST = '127.0.0.1';
-    private const PORT = 8099;
-
-    private static string $ordner;
-    /** @var resource|null */
-    private static $server = null;
-
-    public static function setUpBeforeClass(): void
+    public function testListeLiefertAlleLehrkraefteMitStunden(): void
     {
-        parent::setUpBeforeClass();
+        [$status, $lehrkraefte] = $this->sende('GET', 'lehrkraefte.php?school_year_id=1');
 
-        self::$ordner = sys_get_temp_dir() . '/praktikum_phpunit_' . getmypid();
-        foreach (['api', 'repository'] as $teil) {
-            mkdir(self::$ordner . "/$teil", 0777, true);
-            foreach (glob(__DIR__ . "/../src/$teil/*.php") as $datei) {
-                copy($datei, self::$ordner . "/$teil/" . basename($datei));
-            }
-        }
-        file_put_contents(
-            self::$ordner . '/config.php',
-            "<?php return ['dsn' => 'mysql:host=127.0.0.1;dbname=" . self::TEST_DB . ";charset=utf8mb4'];"
-        );
-
-        $log = self::$ordner . '/server.log';
-        self::$server = proc_open(
-            [PHP_BINARY, '-S', self::HOST . ':' . self::PORT, '-t', self::$ordner],
-            [['pipe', 'r'], ['file', $log, 'w'], ['file', $log, 'a']],
-            $pipes
-        );
-        for ($i = 0; $i < 50; $i++) {
-            $verbindung = @fsockopen(self::HOST, self::PORT);
-            if ($verbindung) {
-                fclose($verbindung);
-                return;
-            }
-            usleep(100_000);
-        }
-        self::fail('Der PHP-Server für den Test startet nicht.');
+        self::assertSame(200, $status);
+        self::assertCount((int) $this->wert('SELECT COUNT(*) FROM teachers'), $lehrkraefte);
+        self::assertEqualsWithDelta(40.044, array_sum(array_column($lehrkraefte, 'hours_half_year_1')), 0.0001);
     }
 
-    public static function tearDownAfterClass(): void
+    public function testAnlegenSchreibtKuerzelGrossUndProtokolliert(): void
     {
-        if (self::$server) {
-            proc_terminate(self::$server);
-            proc_close(self::$server);
-            self::$server = null;
-        }
-        array_map('unlink', array_merge(glob(self::$ordner . '/*/*.php'), glob(self::$ordner . '/*.*')));
-        array_map('rmdir', glob(self::$ordner . '/*'));
-        rmdir(self::$ordner);
-
-        parent::tearDownAfterClass();
-    }
-
-    public function testKuerzelMitVierZeichenWirdAngelegt(): void
-    {
-        [$status, $lehrkraft] = $this->sende('POST', 'lehrkraefte.php', ['code' => 'xyzw']);
+        [$status, $lehrkraft] = $this->sende('POST', 'lehrkraefte.php', ['code' => ' xyzw ', 'surname' => 'Muster']);
 
         self::assertSame(201, $status);
-        self::assertSame('XYZW', $lehrkraft['code']);
+        self::assertSame('XYZW', $this->wert('SELECT code FROM teachers WHERE id = ?', [$lehrkraft['id']]));
+        self::assertSame(["create|teacher|{$lehrkraft['id']}"], $this->protokoll());
     }
 
-    public function testAnlegenMitFuenfZeichenWirdAbgelehnt(): void
+    #[DataProvider('ungueltigeKuerzel')]
+    public function testUngueltigesKuerzelWirdAbgelehnt(string $kuerzel): void
     {
-        self::assertSame(422, $this->sende('POST', 'lehrkraefte.php', ['code' => 'XYZWV'])[0]);
+        $id = $this->wert("SELECT id FROM teachers WHERE code = 'BAL'");
+        $anzahl = $this->wert('SELECT COUNT(*) FROM teachers');
+
+        self::assertSame(422, $this->sende('POST', 'lehrkraefte.php', ['code' => $kuerzel])[0]);
+        self::assertSame(422, $this->sende('PUT', "lehrkraefte.php?id=$id", ['code' => $kuerzel])[0]);
+        self::assertSame($anzahl, $this->wert('SELECT COUNT(*) FROM teachers'));
+        self::assertSame('BAL', $this->wert('SELECT code FROM teachers WHERE id = ?', [$id]));
     }
 
-    public function testAendernAufFuenfZeichenWirdAbgelehnt(): void
+    public static function ungueltigeKuerzel(): array
     {
-        $id = $this->pdo->query('SELECT MIN(id) FROM teachers')->fetchColumn();
-
-        self::assertSame(422, $this->sende('PUT', "lehrkraefte.php?id=$id", ['code' => 'XYZWV'])[0]);
+        return [
+            'leer' => ['  '],
+            '5 Zeichen' => ['XYZWV'],
+            '5 Zeichen nach der Großschreibung (ABCSS)' => ['abcß'],
+            'schon vergeben' => ['ECK'],
+            'schon vergeben, Umlaut zählt nicht (GÖB)' => ['GOB'],
+        ];
     }
 
-    public function testLaengeZaehltNachDerGrossschreibung(): void
+    public function testAendernMitUnveraendertemKuerzelIstErlaubt(): void
     {
-        // aus abcß wird ABCSS
-        self::assertSame(422, $this->sende('POST', 'lehrkraefte.php', ['code' => 'abcß'])[0]);
+        $id = $this->wert("SELECT id FROM teachers WHERE code = 'BAL'");
+
+        [$status] = $this->sende('PUT', "lehrkraefte.php?id=$id", ['code' => 'BAL', 'surname' => 'Neuername']);
+
+        self::assertSame(200, $status);
+        self::assertSame('Neuername', $this->wert('SELECT surname FROM teachers WHERE id = ?', [$id]));
+        self::assertSame(["update|teacher|$id"], $this->protokoll());
     }
 
-    /** @return array{int, mixed} HTTP-Status und JSON-Antwort */
-    private function sende(string $methode, string $pfad, array $daten): array
+    public function testLehrkraftMitEintraegenWirdNichtGeloescht(): void
     {
-        $antwort = file_get_contents('http://' . self::HOST . ':' . self::PORT . "/api/$pfad", false, stream_context_create(['http' => [
-            'method' => $methode,
-            'header' => 'Content-Type: application/json',
-            'content' => json_encode($daten),
-            'ignore_errors' => true,
-        ]]));
+        $id = $this->wert('SELECT MIN(teacher_id) FROM supervision_entries');
 
-        return [(int) explode(' ', $http_response_header[0])[1], json_decode((string) $antwort, true)];
+        self::assertSame(409, $this->sende('DELETE', "lehrkraefte.php?id=$id")[0]);
+        self::assertSame($id, $this->wert('SELECT id FROM teachers WHERE id = ?', [$id]));
+    }
+
+    public function testLehrkraftOhneEintraegeWirdGeloescht(): void
+    {
+        $id = $this->sende('POST', 'lehrkraefte.php', ['code' => 'XYZW'])[1]['id'];
+
+        self::assertSame(200, $this->sende('DELETE', "lehrkraefte.php?id=$id")[0]);
+        self::assertFalse($this->wert('SELECT id FROM teachers WHERE id = ?', [$id]));
+    }
+
+    public function testUnbekannteLehrkraftLiefert404(): void
+    {
+        self::assertSame(404, $this->sende('PUT', 'lehrkraefte.php?id=999999', ['code' => 'XYZW'])[0]);
+        self::assertSame(404, $this->sende('DELETE', 'lehrkraefte.php?id=999999')[0]);
     }
 }
