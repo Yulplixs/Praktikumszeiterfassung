@@ -5,16 +5,31 @@ nach Spezifikation 4.2 berechnet. PHP-JSON-API mit MariaDB, Frontend aus statisc
 
 - Projektstand, API und Entscheidungen: [PROJEKT.md](PROJEKT.md)
 - Schichten und Datenmodell: [ARCHITEKTUR.md](ARCHITEKTUR.md)
+- Änderungen: [CHANGELOG.md](CHANGELOG.md)
+- Geplante Anmeldung: [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md)
+
+## So wird die Anwendung benutzt
+
+1. **Lehrkraft** (`lehrkraft.html`): trägt ihre Betreuungen ein und lädt sie als Excel-Datei herunter. Die Einträge liegen nur
+   im Browser, nicht in der Datenbank.
+2. **Verwaltung** (`zeitbuchungen.html`): importiert die Datei. Eine Vorschau zeigt vorher, wie viele Einträge ersetzt werden.
+   Der Import ersetzt nur die Einträge der Lehrkräfte und Halbjahre aus der Datei.
+3. Die Verwaltung kann Einträge auch direkt anlegen, bearbeiten und löschen, Lehrkräfte und Klassenwerte pflegen und alles
+   als Excel-Datei exportieren.
+
+**Es gibt noch keine Anmeldung.** Wer die Adresse erreicht, kann alle Daten lesen und ändern. Nur lokal oder in einem
+geschützten Netz betreiben.
 
 ## Projektstruktur
 
 | Ordner | Inhalt |
 |---|---|
 | `index.html` | Einstieg, leitet auf `src/html/index.html` weiter |
-| `src/html`, `src/css`, `src/js`, `src/img` | Seiten Zeitbuchungen, Lehrkräfte, Klassen |
+| `src/html`, `src/css`, `src/js`, `src/img` | Bereichswahl, Lehrkraft-Maske und Verwaltung (Zeitbuchungen, Lehrkräfte, Klassen) |
 | `src/api` | JSON-API (ein Skript je Ressource) |
 | `src/service`, `src/repository`, `src/model` | Fachlogik, Datenbankzugriff (einziger Ort mit SQL), Wertobjekte |
 | `src/database` | Datenbank-Dump und Nachtrags-Skripte |
+| `tests`, `phpunit.xml` | PHPUnit-Testklassen |
 
 ## Lokal starten (XAMPP)
 
@@ -32,8 +47,18 @@ nach Spezifikation 4.2 berechnet. PHP-JSON-API mit MariaDB, Frontend aus statisc
    ```php
    <?php return ['dsn' => 'mysql:host=127.0.0.1;dbname=praktikumsbetreuung;charset=utf8mb4', 'user' => 'root', 'password' => 'geheim'];
    ```
-5. Für Excel-Export und -Import im Repo-Root `composer install` ausführen (braucht die PHP-Extensions `gd` und `zip`).
+5. Für Excel-Export, -Import und Tests im Repo-Root `composer install` ausführen (braucht die PHP-Extensions `gd` und `zip`).
+   Nach einem `git pull` mit geänderter `composer.lock` wiederholen.
 6. Im Browser **`http://localhost/praktikum/`** öffnen.
+
+## Tests ausführen
+
+MySQL muss laufen und Port 8099 frei sein. Im Repo-Root:
+```
+C:\xampp\php\php.exe vendor/bin/phpunit --testdox
+```
+Die Tests nutzen eine eigene Datenbank (`praktikum_phpunit`), die echten Daten bleiben unberührt. Voraussetzung ist MySQL mit
+`root` ohne Passwort; `src/config.php` gilt für die Tests nicht. Übersicht der Testklassen: [PROJEKT.md](PROJEKT.md), Abschnitt 4.
 
 ## Seiten zeigen keine Daten?
 
@@ -45,7 +70,7 @@ nach Spezifikation 4.2 berechnet. PHP-JSON-API mit MariaDB, Frontend aus statisc
 - **PHP-Version** unter 8.2: `composer install` bricht ab (`composer.json` verlangt `php >=8.2`).
 - **Klassenauswahl leer oder alle Stunden 0:** Schritt 3.2 und 3.3 fehlen. Ohne Praktikumswochen ist keine Klasse
   wählbar.
-- **Export/Import mit Fehler 500:** `composer install` fehlt (Ordner `vendor/`).
+- **Export/Import mit Fehler 500 oder `vendor/bin/phpunit` fehlt:** `composer install` ausführen.
 - **Fehler 404 bei einer neuen Datei:** `.htaccess` gibt nur `index.html`, `src/html`, `src/css`, `src/js`, `src/img`
   und `src/api/*.php` frei. Neue öffentliche Ordner dort eintragen.
 - **Fehler 500 auf allen Seiten:** `mod_rewrite` ist nicht geladen (in XAMPP Standard) oder `AllowOverride` erlaubt

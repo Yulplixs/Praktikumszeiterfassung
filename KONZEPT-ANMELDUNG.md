@@ -1,6 +1,6 @@
 # Konzept: Anmeldung und Benutzer
 
-Stand 2026-11-26. Noch nicht umgesetzt. Annahmen zu IServ sind mit dem Schul-Admin zu prüfen.
+Stand 2026-11-26, mit dem Code abgeglichen am 2026-12-17. Noch nicht umgesetzt. Annahmen zu IServ sind mit dem Schul-Admin zu prüfen.
 
 ## Ausgangslage im Code
 
@@ -9,7 +9,8 @@ Stand 2026-11-26. Noch nicht umgesetzt. Annahmen zu IServ sind mit dem Schul-Adm
 - `user_class_assignments` existiert, wird nicht genutzt. `teachers` ist nicht mit `users` verknüpft.
 - `BENUTZER_ID = 1` steht fest in `src/api/eintraege.php`, `import.php`, `klassen.php`, `lehrkraefte.php`.
 - Repositories und `ExcelImportService` nehmen die User-ID schon als Parameter. Sie müssen nicht geändert werden.
-- Es gibt keine Session, keine Login-Seite und keine Zugriffssperre.
+- Es gibt keine Session, keine Login-Seite und keine Zugriffssperre. Die Bereichswahl Lehrkraft/Verwaltung (seit 2026-12-10)
+  ist nur Oberfläche.
 
 ## 1. Anmeldeverfahren
 
@@ -47,6 +48,10 @@ Die Matrix muss die Schulleitung fachlich bestätigen.
   Lesen und Export auf die eigene `teacher_id` begrenzen.
 - **Frontend:** `api()` in `src/js/gemeinsam.js` leitet bei 401 zum Login und sendet den CSRF-Header (auch der Import-`fetch`).
   Benutzername statt „Schulverwaltung“, Logout, Aktionen je Rolle ausblenden (nur Komfort, Schutz liegt im Server).
+- **Lehrkraft-Maske:** `lehrkraft.js` schaltet bei jedem API-Fehler auf den Betrieb ohne Server um. Ein 401 muss davon ausgenommen
+  werden und zum Login führen.
+- **Tests:** Die API-Testklassen in `tests/` rufen die Endpunkte ohne Anmeldung auf. `ApiTestCase` braucht dann den festen
+  Benutzer aus `src/config.php` (siehe Sicherheit), dazu kommen Tests für 401 und 403.
 - **Benutzerverwaltung:** MVP per phpMyAdmin. Vollvariante: Seite `benutzer.html` + `api/benutzer.php`.
 - **Sicherheit:** HTTPS Pflicht. Der Webroot ist seit 2026-12-03 per `.htaccess` gesperrt (erledigt).
   Für lokale Entwicklung ein Schalter in `src/config.php`, der einen festen Benutzer simuliert (nie in Produktion).
