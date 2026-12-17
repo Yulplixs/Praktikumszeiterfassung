@@ -90,8 +90,8 @@ function speichere() {
 const runde3 = (wert) => Math.round(Number((wert * 1000).toFixed(6))) / 1000;
 
 function berechne(klassenCode, halbjahr, anzahl) {
-  if (!Number.isInteger(anzahl) || anzahl < 1) {
-    throw new Error('Die Schüleranzahl muss eine ganze Zahl ab 1 sein.');
+  if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 999) {
+    throw new Error('Die Schüleranzahl muss eine ganze Zahl von 1 bis 999 sein.');
   }
   const gesucht = klassenCode.toUpperCase();
   const genau = klassen.find((k) => k.code.toUpperCase() === gesucht);
@@ -100,9 +100,16 @@ function berechne(klassenCode, halbjahr, anzahl) {
   const klasse = genau || gruppe;
   const faktor = klasse && klasse.supervision_factor !== null ? Number(klasse.supervision_factor) : null;
   const wochen = klasse ? Number(klasse[`weeks_half_year_${halbjahr}`]) || 0 : null;
-  // Die Klasse wird nicht geprüft: Ohne hinterlegte Werte wird der Eintrag trotzdem übernommen,
-  // Faktor und Wochen bleiben leer und die Stunden sind 0.
-  if (faktor === null || wochen === null) {
+  // Gleiche Prüfung wie InternshipHoursCalculator::calculateEntry, sonst lehnt der Import die ganze Datei ab.
+  if (faktor === null && !ohneServer) {
+    throw new Error(`Unbekannte Klasse oder keine Klassenwerte im Schuljahr: ${klassenCode}`);
+  }
+  if (faktor !== null && wochen <= 0) {
+    throw new Error(`Die Klasse ${klasse.code} hat im Halbjahr ${halbjahr} keine Praktikumswochen.`);
+  }
+  // Ohne Server ist eine unbekannte Klasse nicht prüfbar: Der Eintrag wird übernommen,
+  // Faktor und Wochen bleiben leer und die Stunden sind 0. Der Import rechnet dann mit den Klassenwerten.
+  if (faktor === null) {
     return {
       class_code: klassenCode,
       factor_snapshot: null,
@@ -134,9 +141,9 @@ async function ladeStammdaten() {
   } catch {
     schalteOhneServer();
   }
-  // Vorschlag: zuletzt angelegtes Schuljahr, kann überschrieben werden
+  // Vorschlag: neuestes Schuljahr (API liefert es zuerst), kann überschrieben werden
   if (!$('filter-schuljahr').value && schuljahre.length) {
-    $('filter-schuljahr').value = schuljahre[schuljahre.length - 1].name;
+    $('filter-schuljahr').value = schuljahre[0].name;
   }
   await ladeKlassen();
 }
@@ -175,7 +182,7 @@ async function ladeKlassen() {
   laedt = false;
   if (!schuljahr) {
     melde(eingabe
-      ? `Das Schuljahr ${eingabe} ist nicht bekannt. Bitte z. B. ${schuljahre.at(-1)?.name ?? '2026/2027'} eintragen.`
+      ? `Das Schuljahr ${eingabe} ist nicht bekannt. Bitte z. B. ${schuljahre[0]?.name ?? '2026/2027'} eintragen.`
       : 'Bitte oben das Schuljahr eintragen, z. B. 2026/2027.', 'fehler');
   } else {
     blendeMeldungAus();
@@ -398,6 +405,27 @@ function exportiere() {
     melde('Noch keine Einträge zum Herunterladen. Bitte zuerst einen Eintrag hinzufügen.', 'fehler');
     return;
   }
+  if (laedt) {
+    throw new Error('Die Klassenwerte werden noch geladen. Bitte einen Moment warten und erneut versuchen.');
+  }
+  if (!schuljahr) {
+    throw new Error('Bitte oben ein bekanntes Schuljahr eintragen, z. B. 2026/2027.');
+  }
+  // Gespeicherte Einträge erneut prüfen: Sie können aus einer älteren Version oder ohne Server erfasst sein.
+  const ungueltig = liste.flatMap((e) => {
+    try {
+      if (lehrkraefte && !lehrkraefte.some((l) => l.code.toUpperCase() === e.teacher_code)) {
+        throw new Error(`Das Kürzel ${e.teacher_code} ist nicht bekannt.`);
+      }
+      berechne(e.class_code, e.half_year, Number(e.student_count));
+      return [];
+    } catch (fehler) {
+      return [`${e.class_code} · ${e.teacher_code} · HJ ${e.half_year} (${fehler.message})`];
+    }
+  });
+  if (ungueltig.length) {
+    throw new Error(`Bitte diese Einträge unten korrigieren oder löschen: ${ungueltig.join('; ')}`);
+  }
   const kuerzel = [...new Set(liste.map((e) => e.teacher_code))];
   const dateiname = `Praktikumsbetreuung_${dateiTeil(normalisiereSchuljahr($('filter-schuljahr').value) || 'Schuljahr')}_${
     kuerzel.length === 1 ? dateiTeil(kuerzel[0]) : 'Lehrkraefte'}.xlsx`;
@@ -438,6 +466,7 @@ $('export').addEventListener('click', () => {
     exportiere();
   } catch (fehler) {
     melde(`Excel-Datei konnte nicht erstellt werden: ${fehler.message}`, 'fehler');
+    $('formular-meldung').scrollIntoView({ block: 'nearest' }); // auf schmalen Bildschirmen liegt sie unterhalb des Knopfs
   }
 });
 $('liste-leeren').addEventListener('click', leereListe);

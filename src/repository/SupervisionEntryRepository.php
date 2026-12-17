@@ -86,14 +86,17 @@ final class SupervisionEntryRepository
         $this->pdo->rollBack();
     }
 
-    public function findTeacherIdByCode(string $teacherCode): ?int
+    /**
+     * @return array{id: int, code: string}|null Groß- und Kleinschreibung ist egal, code ist die gespeicherte Schreibweise
+     */
+    public function findTeacherByCode(string $teacherCode): ?array
     {
-        $statement = $this->pdo->prepare('SELECT id FROM teachers WHERE code = :code');
+        $statement = $this->pdo->prepare('SELECT id, code FROM teachers WHERE code = :code');
         $statement->execute(['code' => $teacherCode]);
 
-        $id = $statement->fetchColumn();
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
 
-        return $id === false ? null : (int) $id;
+        return $row === false ? null : ['id' => (int) $row['id'], 'code' => $row['code']];
     }
 
     /**
@@ -105,18 +108,29 @@ final class SupervisionEntryRepository
     }
 
     /**
-     * Löscht alle Einträge eines Schuljahres (Import "Schuljahr ersetzen").
+     * Löscht in einem Schuljahr die Einträge der angegebenen Lehrkräfte im jeweiligen Halbjahr (Import).
      * Läuft innerhalb der Import-Transaktion, daher ohne eigene Transaktion.
+     * Schreibt in audit_log eine Zeile für das Schuljahr und danach je Lehrkraft und Halbjahr eine.
+     *
+     * @param non-empty-list<array{int, int}> $teacherHalfYears Paare aus Lehrkraft-ID und Halbjahr
      */
-    public function deleteBySchoolYear(int $schoolYearId, int $deletedBy): int
+    public function deleteByTeacherHalfYears(int $schoolYearId, array $teacherHalfYears, int $deletedBy): int
     {
-        $statement = $this->pdo->prepare('DELETE FROM supervision_entries WHERE school_year_id = :id');
-        $statement->execute(['id' => $schoolYearId]);
+        $placeholders = implode(',', array_fill(0, count($teacherHalfYears), '(?,?)'));
+        $statement = $this->pdo->prepare(
+            "DELETE FROM supervision_entries
+             WHERE school_year_id = ? AND (teacher_id, half_year) IN ($placeholders)"
+        );
+        $statement->execute([$schoolYearId, ...array_merge(...$teacherHalfYears)]);
 
-        $this->pdo->prepare(
-            "INSERT INTO audit_log (user_id, action, entity_type, entity_id, created_at)
-             VALUES (:user_id, 'replace_by_import', 'school_year', :entity_id, UTC_TIMESTAMP())"
-        )->execute(['user_id' => $deletedBy, 'entity_id' => $schoolYearId]);
+        $audit = $this->pdo->prepare(
+            'INSERT INTO audit_log (user_id, action, entity_type, entity_id, created_at)
+             VALUES (?, ?, ?, ?, UTC_TIMESTAMP())'
+        );
+        $audit->execute([$deletedBy, 'replace_by_import', 'school_year', $schoolYearId]);
+        foreach ($teacherHalfYears as [$teacherId, $halfYear]) {
+            $audit->execute([$deletedBy, "replace_by_import_hj$halfYear", 'teacher', $teacherId]);
+        }
 
         return $statement->rowCount();
     }

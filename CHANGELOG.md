@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-17
+
+**Geändert**
+- Betreuungszeiten: Das Formular zum Anlegen und Bearbeiten ist eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift.
+- Seite Klassen fragt nach, wenn „Wochen gesamt“ nicht zu HJ 1 + HJ 2 passt.
+- Betreuungszeiten: Der Berechnungshinweis im Formular entfällt.
+- Rückfrage vor dem Import sagt, dass Lehrkräfte und Halbjahre, die nicht in der Datei stehen, nicht gelöscht werden.
+- Änderungsprotokoll nennt beim Import die ersetzten Lehrkräfte und Halbjahre.
+
+**Behoben**
+- API lehnt Lehrkraft-Kürzel mit mehr als 4 Zeichen ab. Bisher galt die Grenze nur im Browser.
+- Import bricht ab, wenn sich die Zahl der Einträge seit der Vorschau geändert hat.
+- Vorschau zeigt das gespeicherte Kürzel statt der Schreibweise aus der Datei.
+- Lehrkraft-Maske: Die Meldung beim gestoppten Download ist auch auf schmalen Bildschirmen sichtbar.
+
+**Neu**
+- `tests/lehrkraefte_api_test.php`: Test der Kürzel-Prüfung gegen eine eigene Wegwerf-Datenbank.
+
+## 2026-12-16
+
+**Behoben**
+- Import ersetzt nur noch die Einträge je Lehrkraft und Halbjahr aus der Datei. Bisher löschte eine Datei aus der Lehrkraft-Maske alle
+  anderen Einträge des Schuljahres.
+- Import lehnt eine Datei ohne Einträge ab. Bisher löschte sie das ganze Schuljahr.
+- Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab. Bisher scheiterte erst der Import.
+- Lehrkraft-Maske prüft vor dem Download alle gespeicherten Einträge und nennt die ungültigen.
+- Schülerzahl nur noch als ganze Zahl von 1 bis 999. Die API kürzt `12.7` und `"12abc"` nicht mehr auf 12.
+- Lehrkraft-Maske schlägt das neueste Schuljahr vor, nicht das älteste.
+
+**Neu**
+- Vorschau vor dem Import: bisherige und neue Einträge je Lehrkraft und Halbjahr (`nur_pruefen=1` in `api/import.php`).
+- `tests/import_test.php`: Test des Imports gegen eine eigene Wegwerf-Datenbank.
+
 ## 2026-12-03
 
 **Sicherheit**

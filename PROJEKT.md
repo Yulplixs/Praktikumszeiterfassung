@@ -38,14 +38,14 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `GET api/klassen.php?school_year_id=1` | Klassen mit Faktor, Wochen (gesamt, HJ1, HJ2), Anzahl Einträge und Stunden je Halbjahr |
 | `PUT api/klassen.php?class_id=3&school_year_id=1` (JSON: `supervision_factor`, `weeks_total`, `weeks_half_year_1`, `weeks_half_year_2`, je 0 bis 9999) | Klassenwerte setzen (legt fehlende `class_rules`-Zeile an), Zeile in `audit_log` |
 | `GET api/lehrkraefte.php?school_year_id=1` | Lehrkräfte mit Anzahl Einträge und Stunden je Halbjahr |
-| `POST api/lehrkraefte.php` / `PUT ...?id=5` (JSON: `code` Pflicht, `title`, `firstname`, `surname`) | Lehrkraft anlegen bzw. ändern. Kürzel wird groß geschrieben und muss eindeutig sein |
+| `POST api/lehrkraefte.php` / `PUT ...?id=5` (JSON: `code` Pflicht, `title`, `firstname`, `surname`) | Lehrkraft anlegen bzw. ändern. Kürzel wird groß geschrieben, hat höchstens 4 Zeichen und muss eindeutig sein |
 | `DELETE api/lehrkraefte.php?id=5` | Lehrkraft löschen, nur ohne Einträge (sonst 409) |
 | `GET api/eintraege.php?school_year_id=1` | Einträge eines Schuljahres und Summen je Lehrkraft |
 | `POST api/eintraege.php` (JSON: `school_year_id`, `half_year`, `class_code`, `teacher_id`, `student_count`) | Eintrag berechnen und speichern |
 | `PUT api/eintraege.php?id=5` (JSON wie POST, ohne `school_year_id`) | Eintrag mit aktuellen Klassenwerten neu berechnen und überschreiben, Zeile in `audit_log` |
 | `DELETE api/eintraege.php?id=5` | Eintrag endgültig löschen, Zeile in `audit_log` |
 | `GET api/export.php?school_year_id=1[&teacher_id=5]` | XLSX-Download (Blätter: Praktikumsbetreuung I, II, Zusammenfassung je Lehrkraft). Ohne `teacher_id` Gesamtexport, mit `teacher_id` nur diese Lehrkraft (Dateiname mit Kürzel, Umlaute als AE/OE/UE) |
-| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`) | Ersetzt alle Einträge des Schuljahres durch die Datei. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler hat; dann wird nichts geändert. Jeder Versuch steht in `import_batches` (`imported` / `rejected` / `failed`) |
+| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`; optional `nur_pruefen=1`, `vorschau` = `changes` der Prüfung als JSON) | Ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert. Mit `nur_pruefen=1` wird nichts gespeichert, die Antwort nennt in `changes[]` bisherige und neue Einträge. Mit `vorschau` wird abgebrochen (422), wenn diese Zahlen nicht mehr stimmen. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler oder keine Einträge hat; dann wird nichts geändert. Jeder Versuch außer einer fehlerfreien Prüfung steht in `import_batches` (`imported` / `rejected` / `failed`) |
 
 Fehler kommen als `{"fehler": "..."}` zurück: 404 bei unbekanntem Eintrag oder Schuljahr, 409 beim Löschen einer
 Lehrkraft mit Einträgen, 422 bei ungültiger Eingabe (auch: Klasse ohne Praktikumswochen im gewählten Halbjahr),
@@ -86,6 +86,10 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 `bootstrap.php`, `config.php`, Klassen, Doku und Verzeichnisse antworten mit 404, auch bei Groß-/Kleinschreibung und
 `../` bzw. `%2e%2e`.
 
+Getestet am 2026-12-17 mit PHP 8.2.12 in Edge und Firefox (Playwright), je über den PHP-Server und Apache: Einträge, Klassen und
+Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Dazu `tests/import_test.php` und
+`tests/lehrkraefte_api_test.php`.
+
 ## 5. Entscheidungen
 
 | Datum | Entscheidung |
@@ -124,7 +128,17 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 | 2026-12-03 | Zielbranch ist `dev` (PRs #7 bis #9). `feature/db-anbindung` ist vollständig in `dev` und gelöscht. Neue Arbeit zweigt von `dev` ab |
 | 2026-12-10 | Zwei Masken ohne Anmeldung: Startseite `src/html/index.html` mit Bereichswahl. Verwaltung (Import, Einträge anlegen/bearbeiten/löschen, Lehrkräfte, Klassen) unter `zeitbuchungen.html` (vorher `index.html`), Lehrkraft unter `lehrkraft.html`. Das Logo führt zur Bereichswahl. Die Trennung ist nur Oberfläche, der Schutz kommt mit der Anmeldung |
 | 2026-12-10 | Lehrkraft-Maske speichert nicht in der DB: Einträge werden im Browser (`localStorage`) gesammelt, mit Faktor und Wochen aus `GET api/klassen.php` vorberechnet (wie `InternshipHoursCalculator`) und als XLSX im Exportformat heruntergeladen (`src/js/xlsx.js`, ohne Bibliothek). Die Verwaltung importiert die Datei; dabei rechnet der Server verbindlich nach |
-| 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API erlaubt weiter 30 Zeichen (siehe Offene Punkte) |
+| 2026-12-10 | Lehrkraft-Kürzel im Formular auf 4 Zeichen begrenzt (`maxlength`). Alle 110 vorhandenen Kürzel haben höchstens 4 Zeichen. Die API-Grenze folgte am 2026-12-17 |
+| 2026-12-16 | Import ersetzt nur die Einträge je Lehrkraft und Halbjahr aus der Datei (ändert die Entscheidung vom 2026-11-19). Wer alle Zeilen einer Lehrkraft in einem Halbjahr aus dem Gesamtexport entfernt, löscht sie damit nicht mehr; das geht nur in der Oberfläche. Eine Datei ohne Einträge wird abgelehnt |
+| 2026-12-16 | Vor dem Import zeigt die Verwaltung je Lehrkraft und Halbjahr „x bisher, y neu“. Grund: Die Lehrkraft-Maske zeigt die Einträge der DB nicht. Wer dort nur einen Eintrag nachträgt, ersetzt beim Import alle bisherigen dieses Halbjahres |
+| 2026-12-16 | Schülerzahl: ganze Zahl von 1 bis 999 in Masken, API und Import (größter Bestandswert: 14) |
+| 2026-12-16 | Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab, wie der Import. Nur ohne Server werden unbekannte Klassen ungeprüft übernommen. Vor dem Download werden alle gespeicherten Einträge erneut geprüft |
+| 2026-12-17 | Verwaltung: Das Formular zum Anlegen und Bearbeiten bleibt, ist aber eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift in der Tabelle. Grund: Ohne Formular ließe sich ein Tippfehler nur durch Löschen und einen Import korrigieren, der alle Einträge der Lehrkraft im Halbjahr ersetzt |
+| 2026-12-17 | Kürzel haben auch in der API höchstens 4 Zeichen, gezählt nach der Großschreibung (aus ß wird SS) |
+| 2026-12-17 | Seite Klassen fragt nach, wenn „Wochen gesamt“ um mehr als 0,02 von HJ 1 + HJ 2 abweicht. Keine Ablehnung, weil BEGS1, BEST1 und HEP2 laut Spezifikation 4.1 abweichen. Die Stunden hängen nicht von „Wochen gesamt“ ab. Die API prüft die Summe nicht |
+| 2026-12-17 | Review PR #10: Die Lehrkraft-Maske prüft Klassen weiter und stoppt den Download bei ungültigen Einträgen, immer mit sichtbarer Meldung. Grund: Der Import lehnt sonst die ganze Datei ab |
+| 2026-12-17 | Review PR #10: Der Import bricht ab, wenn sich die Zahl der Einträge je Lehrkraft und Halbjahr seit der Vorschau geändert hat. Eine reine Änderung ohne neue Anzahl erkennt er nicht |
+| 2026-12-17 | Review PR #10: `audit_log` nennt beim Import zusätzlich jede ersetzte Lehrkraft (`replace_by_import_hj1` bzw. `_hj2`, `entity_id` = Lehrkraft), ohne Schemaänderung. Das Schuljahr steht in der Zeile `replace_by_import` davor |
 
 ## 6. Offene Punkte
 
@@ -143,11 +157,8 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
   ohne Wochen mit 422 ab. Vermutete Ursache: alter Code (vor 2026-11-26) und fehlendes `class_rules_4_1.sql`. Dort den
   aktuellen Stand von `dev` einspielen, `class_rules_4_1.sql` und `nachtrag_excel_2026_11.sql` importieren und die
   0-h-Einträge neu speichern.
+- **Re-Import bei 0 Wochen:** Hat eine Klasse inzwischen 0 Wochen im Halbjahr, scheitert der Import einer früher exportierten
+  Datei, obwohl Faktor und Wochen in der Datei stehen (`InternshipHoursCalculator::calculateEntry`). Das folgt aus der
+  Entscheidung vom 2026-11-26. Klären, ob der Import in diesem Fall die Werte der Datei gelten lässt.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).
-
-- **Import einer Lehrkraft-Datei (Backend):** `api/import.php` ersetzt alle Einträge des Schuljahres durch die Datei. Eine
-  Datei aus der Lehrkraft-Maske enthält nur die Einträge einer Lehrkraft, ihr Import würde alle anderen Einträge löschen.
-  Der Import muss für diesen Fall nur die Einträge der Lehrkräfte aus der Datei ersetzen (oder Einträge ergänzen).
-- **Kürzel max. 4 Zeichen (Backend):** In `api/lehrkraefte.php` die Länge für `code` von 30 auf 4 setzen, damit die Grenze
-  nicht nur im Browser gilt.

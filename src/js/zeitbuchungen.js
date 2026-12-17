@@ -131,6 +131,7 @@ function setzeModus(eintrag) {
   $('formular-knopf').textContent = eintrag ? 'Änderungen speichern' : 'Eintrag speichern';
   $('formular-abbrechen').hidden = !eintrag;
   if (eintrag) {
+    $('formular-bereich').open = true;
     formular.half_year.value = eintrag.half_year;
     fuelleKlassen(); // vor der Klasse, weil die Klassenliste vom Halbjahr abhängt
     formular.class_code.value = eintrag.class_code;
@@ -158,6 +159,9 @@ async function speichere(ereignis) {
       body: JSON.stringify({ ...werte, school_year_id: $('filter-schuljahr').value }),
     });
     setzeModus(null);
+    if (bearbeiten) {
+      $('formular-bereich').open = false; // nach dem Anlegen bleibt es für den nächsten Eintrag offen
+    }
     status.textContent = `${bearbeiten ? 'Geändert' : 'Gespeichert'}: ${stunden(eintrag.hours_half_year)}`;
     await ladeEintraege();
   } catch (fehler) {
@@ -175,6 +179,7 @@ async function loesche(id) {
     await api(`eintraege.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (String(bearbeiteId) === id) {
       setzeModus(null);
+      $('formular-bereich').open = false;
     }
     $('formular-status').textContent = `Gelöscht: ${eintrag.class_code} · ${eintrag.teacher_code}`;
     await ladeEintraege();
@@ -210,7 +215,8 @@ $('lk-seite-weiter').addEventListener('click', () => { seiteLehrkraefte++; zeige
 $('formular').addEventListener('submit', speichere);
 $('formular-abbrechen').addEventListener('click', () => {
   setzeModus(null);
-  $('formular-status').textContent = 'Noch nicht gespeichert';
+  $('formular-bereich').open = false;
+  $('formular-status').textContent = '';
 });
 // Export folgt dem Lehrkraft-Filter: "Alle Lehrkräfte" = Gesamtexport, sonst nur die gewählte Lehrkraft.
 function exportBeschriftung() {
@@ -233,12 +239,23 @@ $('export').addEventListener('click', () => {
 });
 exportBeschriftung();
 
-// Import: ersetzt nach Bestätigung alle Einträge des Schuljahres durch die Datei.
+// Import: Server prüft die Datei, nach Bestätigung ersetzt er je Lehrkraft und Halbjahr aus der Datei die Einträge.
 function zeigeImport(titel, details) {
   $('import-ergebnis').hidden = false;
   $('import-titel').textContent = titel;
   $('import-fehler').innerHTML = details.map((d) => `<li>${esc(d)}</li>`).join('');
   $('import-fehler').hidden = !details.length;
+}
+// Text der Bestätigung, größter Verlust an Einträgen zuerst. Höchstens 10 Zeilen, sonst passt der Dialog nicht auf den Schirm.
+function importVorschau(dateiname, jahr, aenderungen) {
+  const zeilen = [...aenderungen]
+    .sort((a, b) => (b.deleted - b.imported) - (a.deleted - a.imported))
+    .map((a) => `${a.teacher_code}, HJ ${a.half_year}: ${a.deleted} bisher, ${a.imported} neu`);
+  const rest = zeilen.length - 10;
+  return `„${dateiname}“ importieren?\n\nDiese Einträge im ${jahr} werden gelöscht und durch den Inhalt der Datei ersetzt:\n`
+    + zeilen.slice(0, 10).join('\n') + (rest > 0 ? `\n… und ${rest} weitere` : '')
+    + '\n\nLehrkräfte und Halbjahre, die nicht in der Datei stehen, werden nicht gelöscht: Ihre bisherigen Einträge bleiben.'
+    + '\n\nDas lässt sich nicht rückgängig machen.';
 }
 $('import').addEventListener('click', () => $('import-datei').click());
 $('import-datei').addEventListener('change', async () => {
@@ -252,12 +269,18 @@ $('import-datei').addEventListener('change', async () => {
       zeigeImport(`Import nicht möglich: ${KEINE_VERBINDUNG}`, []);
       return;
     }
-    if (!confirm(`„${datei.name}“ importieren?\n\nAlle ${eintraege.length} Einträge im ${auswahl.textContent} werden gelöscht und durch den Inhalt der Datei ersetzt. Das lässt sich nicht rückgängig machen.`)) {
-      return;
-    }
     const daten = new FormData();
     daten.append('datei', datei);
     daten.append('school_year_id', auswahl.value);
+    daten.append('nur_pruefen', '1');
+    zeigeImport('Prüfe Datei …', []);
+    const { changes } = await api('import.php', { method: 'POST', body: daten });
+    if (!confirm(importVorschau(datei.name, auswahl.textContent, changes))) {
+      $('import-ergebnis').hidden = true;
+      return;
+    }
+    daten.delete('nur_pruefen');
+    daten.append('vorschau', JSON.stringify(changes)); // Server bricht ab, wenn sich seitdem etwas geändert hat
     zeigeImport('Importiere …', []);
     const ergebnis = await api('import.php', { method: 'POST', body: daten });
     zeigeImport(`Import erfolgreich: ${ergebnis.imported} Einträge übernommen, ${ergebnis.deleted} bisherige ersetzt.`, []);

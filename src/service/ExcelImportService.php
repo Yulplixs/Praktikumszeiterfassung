@@ -45,22 +45,33 @@ final class ExcelImportService
 
     /**
      * Importiert eine XLSX-Datei für ein bestimmtes Schuljahr und ersetzt dabei
-     * alle bisherigen Einträge dieses Schuljahres.
+     * je Lehrkraft und Halbjahr aus der Datei die bisherigen Einträge.
+     * Andere Lehrkräfte und das andere Halbjahr bleiben erhalten.
      *
      * Erst wird die ganze Datei geprüft und alle Zeilenfehler werden gesammelt.
      * Gespeichert wird nur eine fehlerfreie Datei, in einer Transaktion.
-     * Fehlende Blätter oder falsche Überschriften brechen sofort mit DomainException ab.
+     * Fehlende Blätter, falsche Überschriften oder eine Datei ohne Einträge brechen sofort mit DomainException ab.
      *
      * @param string $filePath Pfad zur hochgeladenen XLSX-Datei
      * @param int $schoolYearId ID des ausgewählten Schuljahres
      * @param int $userId Interne Datenbank-ID des angemeldeten Nutzers
+     * @param bool $dryRun Nur prüfen und Änderungen ermitteln, nichts speichern
+     * @param array|null $expectedChanges Bestätigte changes aus der Vorschau. Weichen sie ab, bricht der Import mit DomainException ab
      *
-     * @return array{imported: int, deleted: int, rows: int, errors: list<string>}
+     * @return array{
+     *     imported: int,
+     *     deleted: int,
+     *     rows: int,
+     *     errors: list<string>,
+     *     changes: list<array{teacher_code: string, half_year: int, deleted: int, imported: int}>
+     * }
      */
     public function import(
         string $filePath,
         int $schoolYearId,
-        int $userId
+        int $userId,
+        bool $dryRun = false,
+        ?array $expectedChanges = null
     ): array {
         if ($schoolYearId < 1) {
             throw new InvalidArgumentException(
@@ -110,13 +121,20 @@ final class ExcelImportService
             // Jeder Lesefehler betrifft genau eine nicht-leere Zeile.
             $rowCount = count($rows) + count($errors);
 
+            if ($rowCount === 0) {
+                throw new DomainException('Die Datei enthält keine Einträge.');
+            }
+
             /*
              * Unveränderte Zeilen behalten die exakt gespeicherten Stunden ihres bisherigen Eintrags.
              * Altdaten aus der Excel wurden teils mit ungerundeten Wochen berechnet (z. B. 7,8225 statt
              * Snapshot 7,82) und ließen sich aus Faktor und Wochen nicht exakt nachrechnen.
              */
             $existingHours = [];
+            $existingCounts = [];
             foreach ($this->entryRepository->findBySchoolYear($schoolYearId) as $existing) {
+                $group = $existing['teacher_id'] . '|' . $existing['half_year'];
+                $existingCounts[$group] = ($existingCounts[$group] ?? 0) + 1;
                 $existingHours[$this->snapshotKey($existing)] ??= [
                     'hours_per_week' => $existing['hours_per_week'],
                     'hours_half_year' => $existing['hours_half_year'],
@@ -125,10 +143,20 @@ final class ExcelImportService
 
             // Erst alle Zeilen berechnen, dann speichern: so werden alle Fehler auf einmal gemeldet.
             $entries = [];
+            $changes = []; // je Lehrkraft und Halbjahr aus der Datei
             foreach ($rows as $row) {
                 $entry = $this->prepareRow($row, $schoolYearId, $userId, $errors);
                 if ($entry !== null) {
                     $entries[] = ($existingHours[$this->snapshotKey($entry)] ?? []) + $entry;
+
+                    $group = $entry['teacher_id'] . '|' . $entry['half_year'];
+                    $changes[$group] ??= [
+                        'teacher_code' => $entry['teacher_code'],
+                        'half_year' => $entry['half_year'],
+                        'deleted' => $existingCounts[$group] ?? 0,
+                        'imported' => 0,
+                    ];
+                    $changes[$group]['imported']++;
                 }
             }
 
@@ -137,6 +165,7 @@ final class ExcelImportService
                 'deleted' => 0,
                 'rows' => $rowCount,
                 'errors' => $errors,
+                'changes' => array_values($changes),
             ];
 
             if ($errors !== []) {
@@ -146,6 +175,17 @@ final class ExcelImportService
                 return $result;
             }
 
+            if ($dryRun) {
+                return $result;
+            }
+
+            // shortcut: vergleicht nur die Anzahl je Lehrkraft und Halbjahr; reicht das nicht, Einträge einzeln vergleichen.
+            if ($expectedChanges !== null && $expectedChanges !== $result['changes']) {
+                throw new DomainException(
+                    'Die Einträge wurden seit der Vorschau geändert. Bitte die Datei erneut importieren.'
+                );
+            }
+
             /*
              * Ersetzen und Speichern laufen in einer Transaktion.
              * Bei einem Fehler bleibt der bisherige Stand vollständig erhalten.
@@ -153,8 +193,12 @@ final class ExcelImportService
             $this->entryRepository->beginTransaction();
 
             try {
-                $result['deleted'] = $this->entryRepository->deleteBySchoolYear(
+                $result['deleted'] = $this->entryRepository->deleteByTeacherHalfYears(
                     $schoolYearId,
+                    array_map(
+                        static fn (string $group): array => array_map('intval', explode('|', $group)),
+                        array_keys($changes)
+                    ),
                     $userId
                 );
 
@@ -317,11 +361,11 @@ final class ExcelImportService
         array &$errors
     ): ?array {
         try {
-            $teacherId = $this->entryRepository->findTeacherIdByCode(
+            $teacher = $this->entryRepository->findTeacherByCode(
                 $row['teacher_code']
             );
 
-            if ($teacherId === null) {
+            if ($teacher === null) {
                 throw new DomainException(
                     'Unbekanntes Lehrkraft-Kürzel: '
                     . $row['teacher_code']
@@ -340,7 +384,8 @@ final class ExcelImportService
                 $entry = $this->calculator->withSnapshot($entry, $row['factor'], $row['weeks']);
             }
 
-            $entry['teacher_id'] = $teacherId;
+            $entry['teacher_id'] = $teacher['id'];
+            $entry['teacher_code'] = $teacher['code']; // gespeicherte Schreibweise, in der Datei kann "bal" stehen
             $entry['created_by'] = $userId;
 
             return $entry;
