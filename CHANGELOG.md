@@ -19,6 +19,9 @@
 - PHPUnit 11 mit Testklassen für Berechnung, Excel-Import und -Export und alle API-Endpunkte (Aufruf: `php vendor/bin/phpunit`).
   Sie ersetzen `tests/import_test.php` vom 2026-12-16.
 
+**Doku**
+- README, PROJEKT, ARCHITEKTUR und KONZEPT-ANMELDUNG an Lehrkraft-Maske, Import je Halbjahr und Tests angepasst.
+
 ## 2026-12-16
 
 **Behoben**

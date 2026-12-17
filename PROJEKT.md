@@ -42,7 +42,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `POST api/lehrkraefte.php` / `PUT ...?id=5` (JSON: `code` Pflicht, `title`, `firstname`, `surname`) | Lehrkraft anlegen bzw. ändern. Kürzel wird groß geschrieben, hat höchstens 4 Zeichen und muss eindeutig sein |
 | `DELETE api/lehrkraefte.php?id=5` | Lehrkraft löschen, nur ohne Einträge (sonst 409) |
 | `GET api/eintraege.php?school_year_id=1` | Einträge eines Schuljahres und Summen je Lehrkraft |
-| `POST api/eintraege.php` (JSON: `school_year_id`, `half_year`, `class_code`, `teacher_id`, `student_count`) | Eintrag berechnen und speichern |
+| `POST api/eintraege.php` (JSON: `school_year_id`, `half_year`, `class_code`, `teacher_id`, `student_count` = ganze Zahl von 1 bis 999) | Eintrag berechnen und speichern |
 | `PUT api/eintraege.php?id=5` (JSON wie POST, ohne `school_year_id`) | Eintrag mit aktuellen Klassenwerten neu berechnen und überschreiben, Zeile in `audit_log` |
 | `DELETE api/eintraege.php?id=5` | Eintrag endgültig löschen, Zeile in `audit_log` |
 | `GET api/export.php?school_year_id=1[&teacher_id=5]` | XLSX-Download (Blätter: Praktikumsbetreuung I, II, Zusammenfassung je Lehrkraft). Ohne `teacher_id` Gesamtexport, mit `teacher_id` nur diese Lehrkraft (Dateiname mit Kürzel, Umlaute als AE/OE/UE) |
@@ -50,14 +50,14 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 
 Fehler kommen als `{"fehler": "..."}` zurück: 404 bei unbekanntem Eintrag oder Schuljahr, 409 beim Löschen einer
 Lehrkraft mit Einträgen, 422 bei ungültiger Eingabe (auch: Klasse ohne Praktikumswochen im gewählten Halbjahr),
-500 bei Serverfehler.
+400 bei ungültigem JSON oder fehlender Datei, 405 bei nicht erlaubter Methode, 500 bei Serverfehler.
 
 ## 4. Lokale Einrichtung
 
 1. XAMPP (PHP ≥ 8.2, MariaDB) installieren und Apache und MySQL starten.
 2. Datenbank `praktikumsbetreuung` anlegen, dann `src/database/praktikumsbetreuung.sql` und anschließend
    `src/database/class_rules_4_1.sql` und `src/database/nachtrag_excel_2026_11.sql` importieren.
-3. Im Repo-Root `composer install` ausführen. Das installiert PhpSpreadsheet nach `vendor/` und braucht die
+3. Im Repo-Root `composer install` ausführen. Das installiert PhpSpreadsheet und PHPUnit nach `vendor/` und braucht die
    PHP-Extensions `gd` und `zip`. Lokal: `C:\xampp\php\php.exe C:\xampp\php\composer.phar install`.
    In der XAMPP-`php.ini` sind dafür `extension=gd` und `extension=zip` aktiviert (zip ist ab PHP 8.2 nicht mehr eingebaut).
 4. Projekt im Webroot bereitstellen, z. B. `C:\xampp\htdocs\praktikum` als Verknüpfung auf das Repo.
@@ -95,6 +95,8 @@ Neue Testklassen heißen `<Klasse>Test.php` und werden automatisch gefunden. Sie
 `Tests\DatabaseTestCase` (nur Datenbank) oder `PHPUnit\Framework\TestCase` (ohne beides). Die Oberfläche (JavaScript) ist
 damit nicht abgedeckt.
 
+### Testprotokoll
+
 Getestet am 2026-11-19 mit XAMPP 8.1.6 (MariaDB 10.4.24): Stammdaten, Einträge lesen, Summen je Lehrkraft
 (Kontrollwert 74,595 h bei 172 Bestandseinträgen), Eintrag anlegen (P1, HJ1, 10 Schüler → 1,956 h) und die
 Fehlerfälle (Halbjahr, Klasse, Lehrkraft, JSON).
@@ -110,8 +112,8 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 `../` bzw. `%2e%2e`.
 
 Getestet am 2026-12-17 mit PHP 8.2.12 in Edge und Firefox (Playwright), je über den PHP-Server und Apache: Einträge, Klassen und
-Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Dazu die Tests
-in `tests/`.
+Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Die Browser-Tests liegen nicht im Repo.
+PHPUnit: 95 Tests ohne Fehler, auch in zufälliger Reihenfolge. 15 zur Probe eingebaute Fehler wurden alle erkannt.
 
 ## 5. Entscheidungen
 
@@ -130,7 +132,7 @@ in `tests/`.
 | 2026-11-19 | Seiten Klassen und Lehrkräfte werden später behandelt. Nur die Navigation und der Logo-Pfad sind repariert (umgesetzt am 2026-11-26) |
 | 2026-11-19 | Der Export folgt dem Lehrkraft-Filter: „Alle Lehrkräfte“ = Gesamtexport, sonst eine Datei nur für diese Lehrkraft |
 | 2026-11-19 | Lehrkraft-Dropdowns (Filter und Formular) mit integrierter Suche (Combobox): hineinklicken und tippen, Pfeiltasten, Enter, Esc. Sucht in Kürzel und Name, ohne Unterschied bei Groß-/Kleinschreibung und Umlauten. Das `<select>` bleibt versteckt als Wertspeicher |
-| 2026-11-19 | Import nur im eigenen Exportformat. Er ersetzt nach Bestätigung alle Einträge des Schuljahres (eine Transaktion, `audit_log`-Eintrag `replace_by_import`) |
+| 2026-11-19 | Import nur im eigenen Exportformat. Er ersetzt nach Bestätigung alle Einträge des Schuljahres (eine Transaktion, `audit_log`-Eintrag `replace_by_import`). Geändert am 2026-12-16: nur noch je Lehrkraft und Halbjahr |
 | 2026-11-19 | Import behält alte Werte: Faktor (B) und Wochen (C) aus der Datei bleiben Snapshot. Unveränderte Zeilen übernehmen die exakt gespeicherten Stunden des bisherigen Eintrags (Altdaten wurden teils mit ungerundeten Wochen gerechnet). Geänderte Zeilen werden mit B/C neu berechnet, neue Zeilen mit leerem B/C nach den aktuellen Klassenwerten. Stunden (F, G) aus der Datei werden nie übernommen. Bearbeiten in der Oberfläche rechnet weiterhin mit aktuellen Klassenwerten |
 | 2026-11-19 | Import prüft erst die ganze Datei und meldet alle fehlerhaften Zeilen. Gespeichert wird nur eine fehlerfreie Datei. Jeder Versuch wird in `import_batches` protokolliert |
 | 2026-11-26 | Klassen ohne Praktikumswochen im Halbjahr sind im Formular ausgeblendet. API und Import lehnen solche Einträge mit 422 ab (`InternshipHoursCalculator::calculateEntry`). Die 9 Klassen ohne Werte aus 4.1 bleiben bei 0: Die Excel-Vorlage bucht nur auf die Sammelklassen `FPT`, `SOT`, `11GS` |
@@ -163,6 +165,7 @@ in `tests/`.
 | 2026-12-17 | Review PR #10: Der Import bricht ab, wenn sich die Zahl der Einträge je Lehrkraft und Halbjahr seit der Vorschau geändert hat. Eine reine Änderung ohne neue Anzahl erkennt er nicht |
 | 2026-12-17 | Review PR #10: `audit_log` nennt beim Import zusätzlich jede ersetzte Lehrkraft (`replace_by_import_hj1` bzw. `_hj2`, `entity_id` = Lehrkraft), ohne Schemaänderung. Das Schuljahr steht in der Zeile `replace_by_import` davor |
 | 2026-12-17 | Tests sind PHPUnit-Testklassen (Vorgabe der Schule) und ersetzen die beiden Testskripte. PHPUnit 11, weil es PHP 8.2 unterstützt; nur als `require-dev` |
+| 2026-12-17 | PR #10 (`fix/import-datenverlust`) ist in `dev`. Er enthält auch `feature/masken-admin-lehrkraft`. Die Testklassen kommen mit PR #11 (`feature/phpunit`) |
 
 ## 6. Offene Punkte
 
@@ -184,5 +187,7 @@ in `tests/`.
 - **Re-Import bei 0 Wochen:** Hat eine Klasse inzwischen 0 Wochen im Halbjahr, scheitert der Import einer früher exportierten
   Datei, obwohl Faktor und Wochen in der Datei stehen (`InternshipHoursCalculator::calculateEntry`). Das folgt aus der
   Entscheidung vom 2026-11-26. Klären, ob der Import in diesem Fall die Werte der Datei gelten lässt.
+- **Tests der Oberfläche:** Das JavaScript hat keine Tests im Repo. Wichtig wäre die Vorberechnung in `lehrkraft.js`, weil sie die
+  Formel aus `InternshipHoursCalculator` und die Klassenwerte aus `class_rules_4_1.sql` wiederholt.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).

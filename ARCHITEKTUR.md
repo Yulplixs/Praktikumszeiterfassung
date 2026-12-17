@@ -18,13 +18,19 @@ flowchart LR
 
 | Schicht | Ort | Aufgabe |
 |---|---|---|
-| Frontend | `src/html`, `src/css`, `src/js`, `src/img` | Statische Seiten. Je Seite ein Skript (`zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js`) plus `gemeinsam.js`. Laden per `fetch`, filtern und rendern. Keine Fachlogik |
+| Frontend | `src/html`, `src/css`, `src/js`, `src/img` | Statische Seiten. Je Seite ein Skript (`zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js`, `lehrkraft.js`) plus `gemeinsam.js`. Laden per `fetch`, filtern und rendern. Fachlogik nur in `lehrkraft.js`: Vorberechnung der Stunden, verbindlich rechnet der Server |
 | API | `src/api/*.php` | Ein Skript je Ressource. Prüft Eingaben, ruft Services und Repositories auf, antwortet mit JSON |
 | Services | `src/service` | Fachlogik: Berechnung nach Spezifikation 4.2, Excel-Import und -Export |
 | Repositories | `src/repository` | Einziger Ort mit SQL. Prepared Statements über PDO |
 | Datenbank | `src/database` | MariaDB-Dump (Schema, Stammdaten, Bestandseinträge) und Nachtrags-Skripte: Klassenwerte aus Spezifikation 4.1, fehlende Einträge aus der Excel-Vorlage |
+| Tests | `tests` | PHPUnit-Testklassen für Model, Services und API |
 
 ## Komponenten
+
+**Frontend** (`src/html`, `src/js`)
+- `index.html`: Bereichswahl Lehrkraft oder Verwaltung. Die Trennung ist nur Oberfläche, kein Zugriffsschutz.
+- `zeitbuchungen.html`, `Teacher.html`, `classes.html`: Verwaltung. Schreiben über die API in die Datenbank.
+- `lehrkraft.html`: Lehrkraft-Maske. Liest nur Stammdaten und Klassenwerte, speichert Einträge im Browser (`localStorage`) und erzeugt die Excel-Datei mit `xlsx.js`.
 
 **API** (`src/api`)
 - `bootstrap.php`: Autoloader (`App\X\Y` → `src/x/Y.php`), PDO-Verbindung (`db()`), `antworte()` für JSON, zentrale Fehlerbehandlung (Validierungsfehler → 422, sonst 500 ohne Details).
@@ -33,10 +39,10 @@ flowchart LR
 - `lehrkraefte.php`: Lehrkräfte mit Stunden lesen, anlegen, ändern, löschen (nur ohne Einträge).
 - `eintraege.php`: Einträge lesen (`GET`), anlegen (`POST`), bearbeiten (`PUT`), löschen (`DELETE`).
 - `export.php`: XLSX-Download, gesamt oder für eine Lehrkraft.
-- `import.php`: XLSX-Upload, ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge. Mit `nur_pruefen=1` nur Vorschau.
+- `import.php`: XLSX-Upload, ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge. Mit `nur_pruefen=1` nur Vorschau, mit `vorschau` Abbruch, wenn sich die Zahlen seit der Vorschau geändert haben.
 
 **Services** (`src/service`)
-- `InternshipHoursCalculator`: einzige Stelle der Berechnung. `calculateEntry()` (aktuelle Klassenwerte), `withSnapshot()` (vorgegebener Faktor und Wochen), `summarizeByTeacher()` (Summen HJ1, HJ2, Schuljahr und Kontrollwert). Rundung auf 3 Stellen.
+- `InternshipHoursCalculator`: einzige verbindliche Stelle der Berechnung. `lehrkraft.js` rechnet für die Anzeige mit derselben Formel und muss bei Änderungen mitgezogen werden. `calculateEntry()` (aktuelle Klassenwerte), `withSnapshot()` (vorgegebener Faktor und Wochen), `summarizeByTeacher()` (Summen HJ1, HJ2, Schuljahr und Kontrollwert). Rundung auf 3 Stellen.
 - `ExcelExportService`: drei Blätter (Praktikumsbetreuung I, II, Zusammenfassung je Lehrkraft).
 - `ExcelImportService`: liest dasselbe Format, prüft alle Zeilen, speichert nur fehlerfreie Dateien.
 
@@ -82,6 +88,12 @@ erDiagram
 
 **Bearbeiten:** Wie Anlegen, aber mit `PUT`. Es wird mit den aktuellen Klassenwerten neu gerechnet. Update und `audit_log` laufen in einer Transaktion.
 
+**Erfassen in der Lehrkraft-Maske**
+1. Die Maske lädt Stammdaten und Klassenwerte. Ist der Server nicht erreichbar, gelten die Klassenwerte aus Spezifikation 4.1, die in `lehrkraft.js` stehen.
+2. Unbekannte Kürzel, unbekannte Klassen und Klassen ohne Wochen im Halbjahr werden abgelehnt. Ohne Server sind Kürzel und unbekannte Klassen nicht prüfbar.
+3. Vor dem Download werden alle Einträge erneut geprüft. Ist einer ungültig, stoppt der Download mit einer Meldung, weil der Import sonst die ganze Datei ablehnt.
+4. Die Verwaltung importiert die Datei.
+
 **Import**
 1. `import.php` prüft den Upload: höchstens 5 MB, nur `.xlsx`, echte Upload-Datei.
 2. Der Service prüft Blätter und Überschriften. Danach liest er alle Zeilen und sammelt jeden Zeilenfehler.
@@ -101,5 +113,6 @@ erDiagram
   - Der Webroot ist das Repo-Root. `.htaccess` gibt nur Seiten, Styles, Skripte, Bilder und API-Endpunkte frei (Allowlist, `mod_rewrite`). SQL-Dumps, `vendor/`, `.git/`, PHP-Klassen und `config.php` antworten mit 404.
 - **Konsistenz:** Mehrschrittige Schreibvorgänge laufen in Transaktionen (Bearbeiten, Löschen, Import, Klassenwerte, Lehrkräfte, jeweils mit `audit_log`).
 - **Konfiguration:** Optional `src/config.php` (nicht im Git) mit DSN, Benutzer und Passwort. Ohne die Datei gelten die XAMPP-Standardwerte.
-- **Abhängigkeiten:** PHP ≥ 8.2 mit `pdo_mysql`, `gd`, `zip` (in `composer.json` festgelegt, `config.platform.php` = 8.2.0). Composer installiert PhpSpreadsheet `^3.10` (`vendor/` ist nicht im Git). Im Frontend keine Bibliotheken.
+- **Abhängigkeiten:** PHP ≥ 8.2 mit `pdo_mysql`, `gd`, `zip` (in `composer.json` festgelegt, `config.platform.php` = 8.2.0). Composer installiert PhpSpreadsheet `^3.10` (`vendor/` ist nicht im Git), für die Entwicklung zusätzlich PHPUnit `^11.5`. Im Frontend keine Bibliotheken.
+- **Tests:** `DatabaseTestCase` legt je Testlauf eine Datenbank aus `src/database` an und setzt die Daten vor jedem Test zurück. `ApiTestCase` startet dazu einen PHP-Server auf einer Kopie von `src/`. Das JavaScript der Oberfläche ist nicht abgedeckt. Aufruf und Testklassen stehen in [PROJEKT.md](PROJEKT.md), Abschnitt 4.
 - **Sprache:** Oberfläche, API-Fehlermeldungen und Doku sind deutsch. Code-Bezeichner sind gemischt: Fachlogik englisch, API und Frontend deutsch.
