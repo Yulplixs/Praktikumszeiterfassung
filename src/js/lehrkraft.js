@@ -90,8 +90,8 @@ function speichere() {
 const runde3 = (wert) => Math.round(Number((wert * 1000).toFixed(6))) / 1000;
 
 function berechne(klassenCode, halbjahr, anzahl) {
-  if (!Number.isInteger(anzahl) || anzahl < 1) {
-    throw new Error('Die Schüleranzahl muss eine ganze Zahl ab 1 sein.');
+  if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 999) {
+    throw new Error('Die Schüleranzahl muss eine ganze Zahl von 1 bis 999 sein.');
   }
   const gesucht = klassenCode.toUpperCase();
   const genau = klassen.find((k) => k.code.toUpperCase() === gesucht);
@@ -100,9 +100,16 @@ function berechne(klassenCode, halbjahr, anzahl) {
   const klasse = genau || gruppe;
   const faktor = klasse && klasse.supervision_factor !== null ? Number(klasse.supervision_factor) : null;
   const wochen = klasse ? Number(klasse[`weeks_half_year_${halbjahr}`]) || 0 : null;
-  // Die Klasse wird nicht geprüft: Ohne hinterlegte Werte wird der Eintrag trotzdem übernommen,
-  // Faktor und Wochen bleiben leer und die Stunden sind 0.
-  if (faktor === null || wochen === null) {
+  // Gleiche Prüfung wie InternshipHoursCalculator::calculateEntry, sonst lehnt der Import die ganze Datei ab.
+  if (faktor === null && !ohneServer) {
+    throw new Error(`Unbekannte Klasse oder keine Klassenwerte im Schuljahr: ${klassenCode}`);
+  }
+  if (faktor !== null && wochen <= 0) {
+    throw new Error(`Die Klasse ${klasse.code} hat im Halbjahr ${halbjahr} keine Praktikumswochen.`);
+  }
+  // Ohne Server ist eine unbekannte Klasse nicht prüfbar: Der Eintrag wird übernommen,
+  // Faktor und Wochen bleiben leer und die Stunden sind 0. Der Import rechnet dann mit den Klassenwerten.
+  if (faktor === null) {
     return {
       class_code: klassenCode,
       factor_snapshot: null,
@@ -134,9 +141,9 @@ async function ladeStammdaten() {
   } catch {
     schalteOhneServer();
   }
-  // Vorschlag: zuletzt angelegtes Schuljahr, kann überschrieben werden
+  // Vorschlag: neuestes Schuljahr (API liefert es zuerst), kann überschrieben werden
   if (!$('filter-schuljahr').value && schuljahre.length) {
-    $('filter-schuljahr').value = schuljahre[schuljahre.length - 1].name;
+    $('filter-schuljahr').value = schuljahre[0].name;
   }
   await ladeKlassen();
 }
@@ -175,7 +182,7 @@ async function ladeKlassen() {
   laedt = false;
   if (!schuljahr) {
     melde(eingabe
-      ? `Das Schuljahr ${eingabe} ist nicht bekannt. Bitte z. B. ${schuljahre.at(-1)?.name ?? '2026/2027'} eintragen.`
+      ? `Das Schuljahr ${eingabe} ist nicht bekannt. Bitte z. B. ${schuljahre[0]?.name ?? '2026/2027'} eintragen.`
       : 'Bitte oben das Schuljahr eintragen, z. B. 2026/2027.', 'fehler');
   } else {
     blendeMeldungAus();

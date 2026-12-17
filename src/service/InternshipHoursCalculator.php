@@ -12,6 +12,7 @@ final class InternshipHoursCalculator
 {
     private const HOURS_PER_YEAR = 40;
     private const ROUNDING_PRECISION = 3;
+    private const MAX_STUDENT_COUNT = 999;
 
     public function __construct(
         private ClassRuleRepository $classRuleRepository
@@ -28,8 +29,10 @@ final class InternshipHoursCalculator
             throw new InvalidArgumentException('Die Schuljahres-ID muss positiv sein.');
         }
 
-        if ($studentCount < 1) {
-            throw new InvalidArgumentException('Die Schülerzahl muss mindestens 1 sein.');
+        if ($studentCount < 1 || $studentCount > self::MAX_STUDENT_COUNT) {
+            throw new InvalidArgumentException(
+                'Die Schülerzahl muss eine ganze Zahl von 1 bis ' . self::MAX_STUDENT_COUNT . ' sein.'
+            );
         }
 
         if ($halfYear !== 1 && $halfYear !== 2) {

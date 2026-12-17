@@ -45,11 +45,12 @@ final class ExcelImportService
 
     /**
      * Importiert eine XLSX-Datei für ein bestimmtes Schuljahr und ersetzt dabei
-     * alle bisherigen Einträge dieses Schuljahres.
+     * die bisherigen Einträge der Lehrkräfte, die in der Datei stehen (beide Halbjahre).
+     * Einträge anderer Lehrkräfte bleiben erhalten.
      *
      * Erst wird die ganze Datei geprüft und alle Zeilenfehler werden gesammelt.
      * Gespeichert wird nur eine fehlerfreie Datei, in einer Transaktion.
-     * Fehlende Blätter oder falsche Überschriften brechen sofort mit DomainException ab.
+     * Fehlende Blätter, falsche Überschriften oder eine Datei ohne Einträge brechen sofort mit DomainException ab.
      *
      * @param string $filePath Pfad zur hochgeladenen XLSX-Datei
      * @param int $schoolYearId ID des ausgewählten Schuljahres
@@ -110,6 +111,10 @@ final class ExcelImportService
             // Jeder Lesefehler betrifft genau eine nicht-leere Zeile.
             $rowCount = count($rows) + count($errors);
 
+            if ($rowCount === 0) {
+                throw new DomainException('Die Datei enthält keine Einträge.');
+            }
+
             /*
              * Unveränderte Zeilen behalten die exakt gespeicherten Stunden ihres bisherigen Eintrags.
              * Altdaten aus der Excel wurden teils mit ungerundeten Wochen berechnet (z. B. 7,8225 statt
@@ -153,8 +158,9 @@ final class ExcelImportService
             $this->entryRepository->beginTransaction();
 
             try {
-                $result['deleted'] = $this->entryRepository->deleteBySchoolYear(
+                $result['deleted'] = $this->entryRepository->deleteBySchoolYearAndTeachers(
                     $schoolYearId,
+                    array_values(array_unique(array_column($entries, 'teacher_id'))),
                     $userId
                 );
 

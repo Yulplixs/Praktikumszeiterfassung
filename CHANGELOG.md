@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-16
+
+**Behoben**
+- Import ersetzt nur noch die Einträge der Lehrkräfte aus der Datei. Bisher löschte eine Datei aus der Lehrkraft-Maske alle
+  anderen Einträge des Schuljahres.
+- Import lehnt eine Datei ohne Einträge ab. Bisher löschte sie das ganze Schuljahr.
+- Lehrkraft-Maske lehnt unbekannte Klassen und Klassen ohne Praktikumswochen ab. Bisher scheiterte erst der Import.
+- Schülerzahl nur noch als ganze Zahl von 1 bis 999. Die API kürzt `12.7` und `"12abc"` nicht mehr auf 12.
+- Lehrkraft-Maske schlägt das neueste Schuljahr vor, nicht das älteste.
+
+**Neu**
+- `tests/import_test.php`: Test des Imports gegen eine eigene Wegwerf-Datenbank.
+
 ## 2026-12-03
 
 **Sicherheit**

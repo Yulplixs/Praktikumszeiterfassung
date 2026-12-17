@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 // POST multipart: datei (XLSX im Exportformat), school_year_id
-// -> ersetzt alle Einträge des Schuljahres durch den Inhalt der Datei.
-// Antwort 200 {imported, deleted, rows}, 422 {fehler, details[]} bei fehlerhaften Zeilen.
+// -> ersetzt im Schuljahr die Einträge der Lehrkräfte aus der Datei, andere Lehrkräfte bleiben unverändert.
+// Antwort 200 {imported, deleted, rows}, 422 {fehler, details[]} bei fehlerhaften Zeilen oder leerer Datei.
 // Jeder Versuch wird in import_batches protokolliert.
 
 require __DIR__ . '/bootstrap.php';

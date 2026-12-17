@@ -233,7 +233,7 @@ $('export').addEventListener('click', () => {
 });
 exportBeschriftung();
 
-// Import: ersetzt nach Bestätigung alle Einträge des Schuljahres durch die Datei.
+// Import: ersetzt nach Bestätigung die Einträge der Lehrkräfte aus der Datei, andere Lehrkräfte bleiben.
 function zeigeImport(titel, details) {
   $('import-ergebnis').hidden = false;
   $('import-titel').textContent = titel;
@@ -252,7 +252,7 @@ $('import-datei').addEventListener('change', async () => {
       zeigeImport(`Import nicht möglich: ${KEINE_VERBINDUNG}`, []);
       return;
     }
-    if (!confirm(`„${datei.name}“ importieren?\n\nAlle ${eintraege.length} Einträge im ${auswahl.textContent} werden gelöscht und durch den Inhalt der Datei ersetzt. Das lässt sich nicht rückgängig machen.`)) {
+    if (!confirm(`„${datei.name}“ importieren?\n\nFür jede Lehrkraft in der Datei werden alle bisherigen Einträge im ${auswahl.textContent} (beide Halbjahre) gelöscht und durch den Inhalt der Datei ersetzt. Einträge anderer Lehrkräfte bleiben erhalten. Das lässt sich nicht rückgängig machen.`)) {
       return;
     }
     const daten = new FormData();

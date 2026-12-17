@@ -33,7 +33,7 @@ flowchart LR
 - `lehrkraefte.php`: Lehrkräfte mit Stunden lesen, anlegen, ändern, löschen (nur ohne Einträge).
 - `eintraege.php`: Einträge lesen (`GET`), anlegen (`POST`), bearbeiten (`PUT`), löschen (`DELETE`).
 - `export.php`: XLSX-Download, gesamt oder für eine Lehrkraft.
-- `import.php`: XLSX-Upload, ersetzt die Einträge eines Schuljahres.
+- `import.php`: XLSX-Upload, ersetzt im Schuljahr die Einträge der Lehrkräfte aus der Datei.
 
 **Services** (`src/service`)
 - `InternshipHoursCalculator`: einzige Stelle der Berechnung. `calculateEntry()` (aktuelle Klassenwerte), `withSnapshot()` (vorgegebener Faktor und Wochen), `summarizeByTeacher()` (Summen HJ1, HJ2, Schuljahr und Kontrollwert). Rundung auf 3 Stellen.
@@ -86,7 +86,7 @@ erDiagram
 1. `import.php` prüft den Upload: höchstens 5 MB, nur `.xlsx`, echte Upload-Datei.
 2. Der Service prüft Blätter und Überschriften. Danach liest er alle Zeilen und sammelt jeden Zeilenfehler.
 3. Unveränderte Zeilen übernehmen die exakt gespeicherten Stunden des bisherigen Eintrags. Geänderte Zeilen werden mit Faktor und Wochen aus der Datei berechnet, neue Zeilen ohne Faktor und Wochen mit den Klassenwerten.
-4. Hat die Datei Fehler, wird nichts geändert. Ist sie fehlerfrei, werden in **einer Transaktion** alle Einträge des Schuljahres gelöscht und neu eingefügt.
+4. Hat die Datei Fehler oder keine Einträge, wird nichts geändert. Ist sie fehlerfrei, werden in **einer Transaktion** die Einträge der Lehrkräfte aus der Datei (beide Halbjahre des Schuljahres) gelöscht und neu eingefügt. Andere Lehrkräfte bleiben unverändert.
 5. Jeder Versuch, auch ein abgelehnter, landet in `import_batches`.
 
 ## Querschnittsthemen

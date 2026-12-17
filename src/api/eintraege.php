@@ -62,7 +62,8 @@ $eintrag = $rechner->calculateEntry(
     // Beim Bearbeiten bleibt das Schuljahr des Eintrags.
     (int) ($bestehend['school_year_id'] ?? $eingabe['school_year_id'] ?? 0),
     (int) ($eingabe['half_year'] ?? 0),
-    (int) ($eingabe['student_count'] ?? 0)
+    // Keine ganze Zahl (12.7, "12abc") wird 0 und damit abgelehnt, statt still gekürzt.
+    (int) filter_var($eingabe['student_count'] ?? 0, FILTER_VALIDATE_INT)
 );
 
 if ($methode === 'PUT') {
