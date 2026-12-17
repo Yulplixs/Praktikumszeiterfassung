@@ -16,7 +16,8 @@
 - Lehrkraft-Maske: Die Meldung beim gestoppten Download ist auch auf schmalen Bildschirmen sichtbar.
 
 **Neu**
-- `tests/lehrkraefte_api_test.php`: Test der Kürzel-Prüfung gegen eine eigene Wegwerf-Datenbank.
+- PHPUnit 11 mit den Testklassen `ExcelImportServiceTest` und `LehrkraefteApiTest` (Aufruf: `php vendor/bin/phpunit`). Sie ersetzen
+  `tests/import_test.php` vom 2026-12-16.
 
 ## 2026-12-16
 

@@ -26,6 +26,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `src/js/` | `gemeinsam.js` (Hilfsfunktionen aller Seiten inkl. Combobox), `zeitbuchungen.js`, `klassen.js`, `lehrkraefte.js`, `lehrkraft.js` (je Seite, laden per `fetch` aus der API), `xlsx.js` (Excel-Datei im Browser erzeugen) |
 | `src/api/` | JSON-API in reinem PHP: `bootstrap.php` (Autoloader, PDO, Fehler), `stammdaten.php`, `eintraege.php`, `klassen.php`, `lehrkraefte.php`, `export.php`, `import.php` |
 | `src/model/`, `src/repository/`, `src/service/` | Fachlogik: `ClassRule`, Repositories (PDO, einziger Ort mit SQL), `InternshipHoursCalculator`, Excel-Import/-Export |
+| `tests/`, `phpunit.xml` | PHPUnit-Testklassen: `ExcelImportServiceTest`, `LehrkraefteApiTest`, Basisklasse `DatabaseTestCase` |
 | `src/database/praktikumsbetreuung.sql` | MariaDB-Dump (Schema + Stammdaten + Bestandseinträge) |
 | `src/database/class_rules_4_1.sql` | Klassenwerte aus Spezifikation 4.1 nachtragen |
 | `src/database/nachtrag_excel_2026_11.sql` | 6 fehlende Lehrkraft-Kürzel und ihre 17 Einträge aus der Excel-Vorlage nachtragen, Wochen-Snapshots korrigieren |
@@ -72,6 +73,17 @@ C:\xampp\php\php.exe -c C:\xampp\php\php.ini -S 127.0.0.1:8080 -t .
 Danach `http://127.0.0.1:8080/` öffnen. Der PHP-Server liest keine `.htaccess`: Dort sind SQL-Dumps, `vendor/` und
 `.git/` abrufbar. Nur lokal nutzen.
 
+### Tests
+
+PHPUnit-Testklassen liegen in `tests/`. `composer install` installiert PHPUnit mit, auf einem Server reicht
+`composer install --no-dev`. MySQL muss laufen. Aufruf vom Repo-Root:
+```
+C:\xampp\php\php.exe vendor/bin/phpunit --testdox
+```
+Die Tests legen die Datenbank `praktikum_phpunit` an und löschen sie am Ende. Die echte Datenbank bleibt unberührt.
+Neue Testklassen heißen `<Klasse>Test.php` und werden automatisch gefunden. Mit Datenbank erben sie von
+`Tests\DatabaseTestCase`, sonst direkt von `PHPUnit\Framework\TestCase`.
+
 Getestet am 2026-11-19 mit XAMPP 8.1.6 (MariaDB 10.4.24): Stammdaten, Einträge lesen, Summen je Lehrkraft
 (Kontrollwert 74,595 h bei 172 Bestandseinträgen), Eintrag anlegen (P1, HJ1, 10 Schüler → 1,956 h) und die
 Fehlerfälle (Halbjahr, Klasse, Lehrkraft, JSON).
@@ -87,8 +99,8 @@ unverändert). `.htaccess`: Seiten, Styles, Skripte, Logo und API antworten mit 
 `../` bzw. `%2e%2e`.
 
 Getestet am 2026-12-17 mit PHP 8.2.12 in Edge und Firefox (Playwright), je über den PHP-Server und Apache: Einträge, Klassen und
-Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Dazu `tests/import_test.php` und
-`tests/lehrkraefte_api_test.php`.
+Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess`. Dazu die Tests
+in `tests/`.
 
 ## 5. Entscheidungen
 
@@ -139,6 +151,7 @@ Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess
 | 2026-12-17 | Review PR #10: Die Lehrkraft-Maske prüft Klassen weiter und stoppt den Download bei ungültigen Einträgen, immer mit sichtbarer Meldung. Grund: Der Import lehnt sonst die ganze Datei ab |
 | 2026-12-17 | Review PR #10: Der Import bricht ab, wenn sich die Zahl der Einträge je Lehrkraft und Halbjahr seit der Vorschau geändert hat. Eine reine Änderung ohne neue Anzahl erkennt er nicht |
 | 2026-12-17 | Review PR #10: `audit_log` nennt beim Import zusätzlich jede ersetzte Lehrkraft (`replace_by_import_hj1` bzw. `_hj2`, `entity_id` = Lehrkraft), ohne Schemaänderung. Das Schuljahr steht in der Zeile `replace_by_import` davor |
+| 2026-12-17 | Tests sind PHPUnit-Testklassen (Vorgabe der Schule) und ersetzen die beiden Testskripte. PHPUnit 11, weil es PHP 8.2 unterstützt; nur als `require-dev` |
 
 ## 6. Offene Punkte
 
