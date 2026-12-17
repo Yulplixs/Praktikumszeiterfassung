@@ -45,7 +45,7 @@ Rundung: einheitlich 3 Nachkommastellen (`InternshipHoursCalculator::ROUNDING_PR
 | `PUT api/eintraege.php?id=5` (JSON wie POST, ohne `school_year_id`) | Eintrag mit aktuellen Klassenwerten neu berechnen und überschreiben, Zeile in `audit_log` |
 | `DELETE api/eintraege.php?id=5` | Eintrag endgültig löschen, Zeile in `audit_log` |
 | `GET api/export.php?school_year_id=1[&teacher_id=5]` | XLSX-Download (Blätter: Praktikumsbetreuung I, II, Zusammenfassung je Lehrkraft). Ohne `teacher_id` Gesamtexport, mit `teacher_id` nur diese Lehrkraft (Dateiname mit Kürzel, Umlaute als AE/OE/UE) |
-| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`; optional `nur_pruefen=1`) | Ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert. Mit `nur_pruefen=1` wird nichts gespeichert, die Antwort nennt in `changes[]` bisherige und neue Einträge. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler oder keine Einträge hat; dann wird nichts geändert. Jeder Versuch außer einer fehlerfreien Prüfung steht in `import_batches` (`imported` / `rejected` / `failed`) |
+| `POST api/import.php` (multipart: `datei` = .xlsx im Exportformat, max. 5 MB; `school_year_id`; optional `nur_pruefen=1`, `vorschau` = `changes` der Prüfung als JSON) | Ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert. Mit `nur_pruefen=1` wird nichts gespeichert, die Antwort nennt in `changes[]` bisherige und neue Einträge. Mit `vorschau` wird abgebrochen (422), wenn diese Zahlen nicht mehr stimmen. 422 mit `details[]` (alle fehlerhaften Zeilen), wenn die Datei Fehler oder keine Einträge hat; dann wird nichts geändert. Jeder Versuch außer einer fehlerfreien Prüfung steht in `import_batches` (`imported` / `rejected` / `failed`) |
 
 Fehler kommen als `{"fehler": "..."}` zurück: 404 bei unbekanntem Eintrag oder Schuljahr, 409 beim Löschen einer
 Lehrkraft mit Einträgen, 422 bei ungültiger Eingabe (auch: Klasse ohne Praktikumswochen im gewählten Halbjahr),
@@ -136,6 +136,9 @@ Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess
 | 2026-12-17 | Verwaltung: Das Formular zum Anlegen und Bearbeiten bleibt, ist aber eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift in der Tabelle. Grund: Ohne Formular ließe sich ein Tippfehler nur durch Löschen und einen Import korrigieren, der alle Einträge der Lehrkraft im Halbjahr ersetzt |
 | 2026-12-17 | Kürzel haben auch in der API höchstens 4 Zeichen, gezählt nach der Großschreibung (aus ß wird SS) |
 | 2026-12-17 | Seite Klassen fragt nach, wenn „Wochen gesamt“ um mehr als 0,02 von HJ 1 + HJ 2 abweicht. Keine Ablehnung, weil BEGS1, BEST1 und HEP2 laut Spezifikation 4.1 abweichen. Die Stunden hängen nicht von „Wochen gesamt“ ab. Die API prüft die Summe nicht |
+| 2026-12-17 | Review PR #10: Die Lehrkraft-Maske prüft Klassen weiter und stoppt den Download bei ungültigen Einträgen, immer mit sichtbarer Meldung. Grund: Der Import lehnt sonst die ganze Datei ab |
+| 2026-12-17 | Review PR #10: Der Import bricht ab, wenn sich die Zahl der Einträge je Lehrkraft und Halbjahr seit der Vorschau geändert hat. Eine reine Änderung ohne neue Anzahl erkennt er nicht |
+| 2026-12-17 | Review PR #10: `audit_log` nennt beim Import zusätzlich jede ersetzte Lehrkraft (`replace_by_import_hj1` bzw. `_hj2`, `entity_id` = Lehrkraft), ohne Schemaänderung. Das Schuljahr steht in der Zeile `replace_by_import` davor |
 
 ## 6. Offene Punkte
 
@@ -154,5 +157,8 @@ Lehrkräfte ändern, Export, Import mit Vorschau, Lehrkraft-Maske und `.htaccess
   ohne Wochen mit 422 ab. Vermutete Ursache: alter Code (vor 2026-11-26) und fehlendes `class_rules_4_1.sql`. Dort den
   aktuellen Stand von `dev` einspielen, `class_rules_4_1.sql` und `nachtrag_excel_2026_11.sql` importieren und die
   0-h-Einträge neu speichern.
+- **Re-Import bei 0 Wochen:** Hat eine Klasse inzwischen 0 Wochen im Halbjahr, scheitert der Import einer früher exportierten
+  Datei, obwohl Faktor und Wochen in der Datei stehen (`InternshipHoursCalculator::calculateEntry`). Das folgt aus der
+  Entscheidung vom 2026-11-26. Klären, ob der Import in diesem Fall die Werte der Datei gelten lässt.
 - **Import-Grenzen:** max. 5 MB (`MAX_GROESSE` in `api/import.php`), dazu die PHP-Limits `upload_max_filesize` und
   `post_max_size` (XAMPP: 40M).

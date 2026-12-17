@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-// POST multipart: datei (XLSX im Exportformat), school_year_id[, nur_pruefen=1]
+// POST multipart: datei (XLSX im Exportformat), school_year_id[, nur_pruefen=1][, vorschau=<changes der Prüfung als JSON>]
 // -> ersetzt im Schuljahr je Lehrkraft und Halbjahr aus der Datei die Einträge, alles andere bleibt unverändert.
 // Mit nur_pruefen=1 wird nichts gespeichert: 200 {rows, changes: [{teacher_code, half_year, deleted, imported}]}.
+// Mit vorschau bricht der Import mit 422 ab, wenn sich die Einträge seit der Prüfung geändert haben.
 // Antwort 200 {imported, deleted, rows}, 422 {fehler, details[]} bei fehlerhaften Zeilen oder leerer Datei.
 // Jeder Versuch wird in import_batches protokolliert, eine fehlerfreie Prüfung nicht.
 
@@ -53,10 +54,12 @@ $service = new ExcelImportService(
 );
 $protokoll = new ImportBatchRepository($pdo);
 $nurPruefen = ($_POST['nur_pruefen'] ?? '') === '1';
+// Ungültiges JSON wird [] und passt damit nie zur Datei, statt die Prüfung zu überspringen.
+$vorschau = isset($_POST['vorschau']) ? (array) json_decode((string) $_POST['vorschau'], true) : null;
 $pruefsumme = hash_file('sha256', $datei['tmp_name']);
 
 try {
-    $ergebnis = $service->import($datei['tmp_name'], $schoolYearId, BENUTZER_ID, $nurPruefen);
+    $ergebnis = $service->import($datei['tmp_name'], $schoolYearId, BENUTZER_ID, $nurPruefen, $vorschau);
 } catch (Throwable $e) {
     // Datei unlesbar, Blatt fehlt oder Überschrift falsch.
     $protokoll->log($schoolYearId, BENUTZER_ID, $pruefsumme, 'failed', 0, 1);

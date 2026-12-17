@@ -48,10 +48,10 @@ try {
         'SELECT half_year, class_id, teacher_id, student_count, factor_snapshot, weeks_snapshot, hours_per_week, hours_half_year
          FROM supervision_entries ORDER BY 1, 2, 3, 4, 5, 6, 7, 8'
     )->fetchAll(PDO::FETCH_NUM);
-    $importiere = static function (array $zeilen, bool $nurPruefen = false) use ($export, $import, $datei): array|string {
+    $importiere = static function (array $zeilen, bool $nurPruefen = false, ?array $erwartet = null) use ($export, $import, $datei): array|string {
         $export->export(1, $zeilen, $datei);
         try {
-            return $import->import($datei, 1, 1, $nurPruefen);
+            return $import->import($datei, 1, 1, $nurPruefen, $erwartet);
         } catch (DomainException $e) {
             return $e->getMessage();
         }
@@ -94,7 +94,25 @@ try {
     $ergebnis = $importiere([$ersetzt[0]], true);
     pruefe('Vorschau nennt die Änderungen und speichert nichts', $ergebnis['changes'] === $aenderungen && $stand() === $vorher);
 
-    $ergebnis = $importiere([$ersetzt[0]]);
+    $klein = ['teacher_code' => mb_strtolower($ersetzt[0]['teacher_code'])] + $ersetzt[0];
+    $ergebnis = $importiere([$klein], true);
+    pruefe('Vorschau zeigt das gespeicherte Kürzel statt der Schreibweise der Datei', $ergebnis['changes'] === $aenderungen);
+
+    $veraltet = [['deleted' => count($ersetzt) + 1] + $aenderungen[0]];
+    $ergebnis = $importiere([$ersetzt[0]], false, $veraltet);
+    pruefe(
+        'Import bricht ab, wenn die bestätigte Vorschau nicht mehr stimmt',
+        is_string($ergebnis) && str_contains($ergebnis, 'seit der Vorschau geändert') && $stand() === $vorher
+    );
+
+    $pdo->exec('DELETE FROM audit_log');
+    $ergebnis = $importiere([$ersetzt[0]], false, $aenderungen);
+    $protokoll = $pdo->query('SELECT action, entity_type, entity_id FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+    pruefe(
+        'Protokoll nennt Schuljahr, Lehrkraft und Halbjahr',
+        array_map(static fn (array $z): string => implode('|', $z), $protokoll)
+            === ['replace_by_import|school_year|1', "replace_by_import_hj1|teacher|$lehrkraft"]
+    );
     pruefe(
         'Import ersetzt nur Lehrkraft und Halbjahr aus der Datei',
         $ergebnis['imported'] === 1

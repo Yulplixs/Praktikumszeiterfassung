@@ -56,6 +56,7 @@ final class ExcelImportService
      * @param int $schoolYearId ID des ausgewählten Schuljahres
      * @param int $userId Interne Datenbank-ID des angemeldeten Nutzers
      * @param bool $dryRun Nur prüfen und Änderungen ermitteln, nichts speichern
+     * @param array|null $expectedChanges Bestätigte changes aus der Vorschau. Weichen sie ab, bricht der Import mit DomainException ab
      *
      * @return array{
      *     imported: int,
@@ -69,7 +70,8 @@ final class ExcelImportService
         string $filePath,
         int $schoolYearId,
         int $userId,
-        bool $dryRun = false
+        bool $dryRun = false,
+        ?array $expectedChanges = null
     ): array {
         if ($schoolYearId < 1) {
             throw new InvalidArgumentException(
@@ -149,7 +151,7 @@ final class ExcelImportService
 
                     $group = $entry['teacher_id'] . '|' . $entry['half_year'];
                     $changes[$group] ??= [
-                        'teacher_code' => $row['teacher_code'],
+                        'teacher_code' => $entry['teacher_code'],
                         'half_year' => $entry['half_year'],
                         'deleted' => $existingCounts[$group] ?? 0,
                         'imported' => 0,
@@ -175,6 +177,13 @@ final class ExcelImportService
 
             if ($dryRun) {
                 return $result;
+            }
+
+            // shortcut: vergleicht nur die Anzahl je Lehrkraft und Halbjahr; reicht das nicht, Einträge einzeln vergleichen.
+            if ($expectedChanges !== null && $expectedChanges !== $result['changes']) {
+                throw new DomainException(
+                    'Die Einträge wurden seit der Vorschau geändert. Bitte die Datei erneut importieren.'
+                );
             }
 
             /*
@@ -352,11 +361,11 @@ final class ExcelImportService
         array &$errors
     ): ?array {
         try {
-            $teacherId = $this->entryRepository->findTeacherIdByCode(
+            $teacher = $this->entryRepository->findTeacherByCode(
                 $row['teacher_code']
             );
 
-            if ($teacherId === null) {
+            if ($teacher === null) {
                 throw new DomainException(
                     'Unbekanntes Lehrkraft-Kürzel: '
                     . $row['teacher_code']
@@ -375,7 +384,8 @@ final class ExcelImportService
                 $entry = $this->calculator->withSnapshot($entry, $row['factor'], $row['weeks']);
             }
 
-            $entry['teacher_id'] = $teacherId;
+            $entry['teacher_id'] = $teacher['id'];
+            $entry['teacher_code'] = $teacher['code']; // gespeicherte Schreibweise, in der Datei kann "bal" stehen
             $entry['created_by'] = $userId;
 
             return $entry;

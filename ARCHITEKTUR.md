@@ -69,7 +69,7 @@ erDiagram
 
 - `supervision_entries` ist die Kerntabelle: ein Eintrag je Halbjahr, Klasse, Lehrkraft und Schülerzahl.
 - **Snapshot-Prinzip:** Faktor und Wochen werden beim Speichern in den Eintrag kopiert (`factor_snapshot`, `weeks_snapshot`), zusammen mit den berechneten Stunden. Spätere Änderungen in `class_rules` verändern bestehende Einträge nicht.
-- `audit_log` protokolliert Bearbeiten und Löschen von Einträgen, Import, Änderungen an Klassenwerten (`update_rule`) und Lehrkräften (`create`, `update`, `delete`). Gespeichert werden nur Aktion und ID, keine alten Werte.
+- `audit_log` protokolliert Bearbeiten und Löschen von Einträgen, Import, Änderungen an Klassenwerten (`update_rule`) und Lehrkräften (`create`, `update`, `delete`). Gespeichert werden nur Aktion und ID, keine alten Werte. Ein Import schreibt eine Zeile für das Schuljahr und je ersetzter Lehrkraft und Halbjahr eine weitere.
 - `users`, `user_class_assignments`: vorbereitet für die Anmeldung (Konzept in [KONZEPT-ANMELDUNG.md](KONZEPT-ANMELDUNG.md)). Bis dahin ist User 1 (`system-import`) fest der Bearbeiter.
 
 ## Abläufe
@@ -87,7 +87,7 @@ erDiagram
 2. Der Service prüft Blätter und Überschriften. Danach liest er alle Zeilen und sammelt jeden Zeilenfehler.
 3. Unveränderte Zeilen übernehmen die exakt gespeicherten Stunden des bisherigen Eintrags. Geänderte Zeilen werden mit Faktor und Wochen aus der Datei berechnet, neue Zeilen ohne Faktor und Wochen mit den Klassenwerten.
 4. Hat die Datei Fehler oder keine Einträge, wird nichts geändert. Ist sie fehlerfrei, zeigt die Oberfläche je Lehrkraft und Halbjahr die Zahl der bisherigen und neuen Einträge (Aufruf mit `nur_pruefen=1`).
-5. Nach der Bestätigung werden in **einer Transaktion** die Einträge dieser Lehrkräfte im jeweiligen Halbjahr gelöscht und neu eingefügt. Alles andere bleibt unverändert.
+5. Nach der Bestätigung prüft der Server, ob die gezeigten Zahlen noch stimmen. Dann werden in **einer Transaktion** die Einträge dieser Lehrkräfte im jeweiligen Halbjahr gelöscht und neu eingefügt. Alles andere bleibt unverändert.
 6. Jeder Versuch, auch ein abgelehnter, landet in `import_batches`. Eine fehlerfreie Prüfung wird nicht protokolliert.
 
 ## Querschnittsthemen

@@ -254,7 +254,8 @@ function importVorschau(dateiname, jahr, aenderungen) {
   const rest = zeilen.length - 10;
   return `„${dateiname}“ importieren?\n\nDiese Einträge im ${jahr} werden gelöscht und durch den Inhalt der Datei ersetzt:\n`
     + zeilen.slice(0, 10).join('\n') + (rest > 0 ? `\n… und ${rest} weitere` : '')
-    + '\n\nAlle anderen Einträge bleiben erhalten. Das lässt sich nicht rückgängig machen.';
+    + '\n\nLehrkräfte und Halbjahre, die nicht in der Datei stehen, werden nicht gelöscht: Ihre bisherigen Einträge bleiben.'
+    + '\n\nDas lässt sich nicht rückgängig machen.';
 }
 $('import').addEventListener('click', () => $('import-datei').click());
 $('import-datei').addEventListener('change', async () => {
@@ -279,6 +280,7 @@ $('import-datei').addEventListener('change', async () => {
       return;
     }
     daten.delete('nur_pruefen');
+    daten.append('vorschau', JSON.stringify(changes)); // Server bricht ab, wenn sich seitdem etwas geändert hat
     zeigeImport('Importiere …', []);
     const ergebnis = await api('import.php', { method: 'POST', body: daten });
     zeigeImport(`Import erfolgreich: ${ergebnis.imported} Einträge übernommen, ${ergebnis.deleted} bisherige ersetzt.`, []);

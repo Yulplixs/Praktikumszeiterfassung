@@ -466,6 +466,7 @@ $('export').addEventListener('click', () => {
     exportiere();
   } catch (fehler) {
     melde(`Excel-Datei konnte nicht erstellt werden: ${fehler.message}`, 'fehler');
+    $('formular-meldung').scrollIntoView({ block: 'nearest' }); // auf schmalen Bildschirmen liegt sie unterhalb des Knopfs
   }
 });
 $('liste-leeren').addEventListener('click', leereListe);

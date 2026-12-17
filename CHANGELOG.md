@@ -5,9 +5,15 @@
 **Geändert**
 - Betreuungszeiten: Das Formular zum Anlegen und Bearbeiten ist eingeklappt. Es öffnet sich über „Neuer Eintrag“ oder den Stift.
 - Seite Klassen fragt nach, wenn „Wochen gesamt“ nicht zu HJ 1 + HJ 2 passt.
+- Betreuungszeiten: Der Berechnungshinweis im Formular entfällt.
+- Rückfrage vor dem Import sagt, dass Lehrkräfte und Halbjahre, die nicht in der Datei stehen, nicht gelöscht werden.
+- Änderungsprotokoll nennt beim Import die ersetzten Lehrkräfte und Halbjahre.
 
 **Behoben**
 - API lehnt Lehrkraft-Kürzel mit mehr als 4 Zeichen ab. Bisher galt die Grenze nur im Browser.
+- Import bricht ab, wenn sich die Zahl der Einträge seit der Vorschau geändert hat.
+- Vorschau zeigt das gespeicherte Kürzel statt der Schreibweise aus der Datei.
+- Lehrkraft-Maske: Die Meldung beim gestoppten Download ist auch auf schmalen Bildschirmen sichtbar.
 
 **Neu**
 - `tests/lehrkraefte_api_test.php`: Test der Kürzel-Prüfung gegen eine eigene Wegwerf-Datenbank.
